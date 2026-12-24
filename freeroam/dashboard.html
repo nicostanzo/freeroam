@@ -64,6 +64,17 @@
     <h2>Journal</h2>
     <div id="journal"></div>
   </div>
+  <div class="card" style="grid-column:1/-1">
+    <h2>Privacy &amp; data</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button onclick="privacyAudit()">✓ Verify integrity</button>
+      <button onclick="privacyExport()">⬇ Export data (JSON)</button>
+      <button onclick="privacyPurge()">🧹 Purge expired rows</button>
+      <button class="danger" onclick="privacyEraseAgent()">Erase one agent</button>
+      <button class="danger" onclick="privacyEraseAll()">Erase everything</button>
+    </div>
+    <pre id="privacyOut" class="muted" style="margin:10px 0 0;font-size:12px;white-space:pre-wrap"></pre>
+  </div>
 </div>
 <script>
 const TOKEN = "__TOKEN__";
@@ -143,6 +154,28 @@ const killHub = () => {
     api("/api/control", {action: "kill_hub", target: "all"}).then(s => { state = s; drawAgents(); });
 };
 const demo = () => api("/api/demo", {agents: 3, seconds: 40});
+const privacyShow = r => document.getElementById("privacyOut").textContent = JSON.stringify(r, null, 2);
+const privacyAudit = () => api("/api/privacy/audit").then(privacyShow);
+const privacyExport = async () => {
+  const data = await api("/api/privacy/export");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type: "application/json"}));
+  a.download = "freeroam-export-" + new Date().toISOString().slice(0, 10) + ".json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+  privacyShow({exported: data.journal.length, rows: true});
+};
+const privacyPurge = () => api("/api/privacy/purge", {}).then(privacyShow);
+const privacyEraseAgent = () => {
+  const agent = prompt("Agent name whose data should be erased:");
+  if (agent && confirm(`Permanently erase all data for agent '${agent}'?`))
+    api("/api/privacy/erase", {confirm: true, agent}).then(privacyShow);
+};
+const privacyEraseAll = () => {
+  if (confirm("Permanently erase ALL agents and journal rows? This cannot be undone.") &&
+      confirm("Last chance: erase every stored FreeRoam record?"))
+    api("/api/privacy/erase", {confirm: true}).then(privacyShow);
+};
 window.addEventListener("resize", drawMap);
 pollWindows(); pollState(); pollJournal();
 </script>

@@ -38,6 +38,7 @@ python -m freeroam       hub: one process per user
 | Whoever installs it (Antigravity, Claude Code, Cursor, VS Code, Gemini CLI, Codex…) | [docs/setup.md](docs/setup.md): step by step |
 | Everyday users | [docs/usage.md](docs/usage.md): commands, dashboard, prompts, plugins |
 | An AI agent using the tools | [skill/SKILL.md](skill/SKILL.md) and [skill/references/tools.md](skill/references/tools.md) |
+| Privacy, activity log and GDPR rights | [docs/privacy.md](docs/privacy.md) |
 | Whoever changes the code (person or AI) | [AGENTS.md](AGENTS.md) and [docs/architecture.md](docs/architecture.md) |
 | What changed | [CHANGELOG.md](CHANGELOG.md) |
 
@@ -65,6 +66,10 @@ python -m freeroam start       # hub in the background (the MCP bridge also star
 python -m freeroam dashboard   # opens the dashboard
 python -m freeroam demo        # 3 simulated agents on your real windows (hover only, no clicks)
 python -m freeroam status
+python -m freeroam audit       # verify the journal hash chain
+python -m freeroam export --out freeroam-export.json   # access/portability export
+python -m freeroam erase --agent NAME --yes             # right to erasure (omit --agent: everything)
+python -m freeroam purge       # purge rows older than FREEROAM_RETENTION_DAYS (default 30)
 python -m freeroam stop
 python -m freeroam serve --speed 0.6   # in the foreground, faster animations
 ```
@@ -96,7 +101,7 @@ freeroam/        Python hub: hub.py (API + dashboard), agents.py, overlay.py, de
 mcp/             mcp-server.js (stdio bridge to the hub)
 hub/plugins/     JSON workflows
 skill/           the skill for agents: SKILL.md and references/tools.md
-docs/            setup.md, usage.md, architecture.md
+docs/            setup.md, usage.md, architecture.md, privacy.md
 tests/           end-to-end smoke test and test window
 data/            local state (git-ignored): state.db, hub.json (port and token), hub.log
 ```

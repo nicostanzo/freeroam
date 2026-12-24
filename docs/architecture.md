@@ -87,7 +87,11 @@ All routes under `/api/` except `health` need the `X-FreeRoam-Token` header. All
 | `POST /api/call` | `{tool, args, client}` | MCP result `{content, isError?}` |
 | `GET /api/state` | — | `{global_pause, screen, agents}` |
 | `GET /api/windows` | — | `{windows}` |
-| `GET /api/journal` | `?limit=&agent=` | `[ {id, ts, agent, kind, detail} ]` |
+| `GET /api/journal` | `?limit=&agent=` | `[ {id, ts, agent, kind, detail} ]` (minimised details) |
+| `GET` | `/api/privacy/audit` | verify the journal hash chain |
+| `GET` | `/api/privacy/export` | full JSON export (agents, journal with hashes, audit) |
+| `POST` | `/api/privacy/erase` | `{"confirm": true, "agent"?: "NAME"}` — user-only erasure, re-seals the chain |
+| `POST` | `/api/privacy/purge` | `{"days"?: N}` — retention purge, moves the chain anchor |
 | `GET /api/plugins` | — | `{plugins}` |
 | `POST /api/control` | `{action, target, value}` | state; **source = user**, i.e. with the user's powers. Extra actions: `kill`, `rearm`, `kill_hub` |
 | `POST /api/demo` | `{agents, seconds}` | `{ok}` |
@@ -117,9 +121,17 @@ SQLite schema (`store.py`):
 
 ```sql
 agents(name PK, color, status, created_at, last_seen, actions, x, y)
-journal(id PK AUTOINCREMENT, ts, agent, kind, detail JSON)   -- the latest 5000 rows are kept
-meta(key PK, value)                                          -- killed=1 while the killswitch is engaged
+journal(id PK AUTOINCREMENT, ts, agent, kind, detail JSON,  -- the latest 5000 rows are kept;
+        prev_hash, hash)                                     -- SHA-256 hash chain, private schema 2
+meta(key PK, value)                                          -- killed=1 while the killswitch is engaged,
+                                                             -- audit_anchor, last_purge_ts, privacy_schema
 ```
+
+See [privacy.md](privacy.md) for minimisation, retention, hash chain, export and erasure (`Store.export_data`,
+`Store.erase`, `Store.verify_chain`, `Store.purge_old`). Erasure and purge are exposed on the token-protected HTTP
+API but **not** as MCP tools: only the user can delete the audit trail. The database runs with
+`secure_delete=ON`; erasure and the legacy migration run `VACUUM` and truncate the WAL so removed text is gone
+from disk.
 
 ## How to add a tool
 

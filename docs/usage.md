@@ -108,6 +108,22 @@ every call, so nothing needs restarting.
 
 `data\` is excluded from git. To start from scratch: `python -m freeroam stop`, then delete `data\`.
 
+The journal is **minimised by default** (typed text, bubble text, element names, plugin values and user paths are
+replaced by their length/type), **hash-chained** so tampering is detectable, and **purged after 30 days**
+(`FREEROAM_RETENTION_DAYS`, `0` = keep). The dashboard's *Privacy & data* card and the CLI give you the GDPR
+rights:
+
+```powershell
+python -m freeroam audit                          # verify the hash chain
+python -m freeroam export --out freeroam.json     # access / portability
+python -m freeroam erase --agent Agent-1 --yes    # erasure for one agent
+python -m freeroam erase --yes                    # erasure for everything
+python -m freeroam purge --days 7                 # manual retention purge
+```
+
+Erasure overwrites the deleted data (`secure_delete` + `VACUUM`) and leaves only an anonymous receipt in the chain.
+Full details: [privacy.md](privacy.md).
+
 ## Security in brief
 
 - The hub listens **only on 127.0.0.1**.

@@ -156,6 +156,12 @@ def make_handler(hub):
                     return self._send(200, hub.store.journal(int(q.get("limit", ["50"])[0]), q.get("agent", [None])[0]))
                 if url.path == "/api/plugins":
                     return self._send(200, {"plugins": tools.list_plugins()})
+                if url.path == "/api/privacy/audit":
+                    return self._send(200, hub.store.verify_chain())
+                if url.path == "/api/privacy/export":
+                    data = hub.store.export_data()
+                    hub.store.log(None, "privacy_export", {"rows": len(data["journal"])})
+                    return self._send(200, data)
                 self._send(404, {"error": "not found"})
             except Exception as exc:
                 self._send(500, {"error": str(exc)})
@@ -188,6 +194,19 @@ def make_handler(hub):
                         return self._send(200, {**hub.registry.state(), "hub_killing": True})
                     return self._send(200, hub.registry.control(body.get("action"), body.get("target"), body.get("value"),
                                                                 source="user"))
+                if url.path == "/api/privacy/purge":
+                    days = body.get("days")
+                    return self._send(200, hub.store.purge_old(int(days) if days is not None else None))
+                if url.path == "/api/privacy/erase":
+                    if body.get("confirm") is not True:
+                        return self._send(400, {"error": "confirm: true is required"})
+                    agent = body.get("agent")
+                    if agent in ("", "*"):
+                        agent = None
+                    target = agent if isinstance(agent, str) and agent.strip() else None
+                    if target and target in hub.registry.agents:
+                        hub.registry.control("remove", target, source="user")
+                    return self._send(200, hub.store.erase(target))
                 if url.path == "/api/demo":
                     n = max(1, min(6, int(body.get("agents", 3))))
                     secs = max(5, min(300, int(body.get("seconds", 40))))

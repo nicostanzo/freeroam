@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Privacy-minded activity logging (GDPR): journal rows are hash-chained (SHA-256, `prev_hash`/`hash`),
+  minimised by default (`FREEROAM_LOG_DETAIL=minimal`: typed text, bubbles, element names, plugin values, errors
+  and user paths are redacted to lengths/types; legacy rows are migrated once), purged after 30 days
+  (`FREEROAM_RETENTION_DAYS`, `0` = keep). New user-only rights: `python -m freeroam audit|export|erase|purge`
+  and `/api/privacy/{audit,export,erase,purge}`, plus a "Privacy & data" dashboard card; erasure uses
+  `secure_delete` + `VACUUM` and leaves only an anonymous receipt. Details in `docs/privacy.md`, unit tests in
+  `tests/test_privacy.py`.
 - Killswitch (user-only): Ctrl+Alt+K or the dashboard freezes every agent immediately and interrupts in-flight
   actions (glide, wait, click/scroll/typing primitives); every tool except `roam_agents` and `roam_journal` is
   refused, MCP cannot rearm it, and the state survives restarts in the new `meta` table. Ctrl+Alt+Shift+K or
