@@ -1,6 +1,3 @@
-# Old upstream runtime (no longer used by FreeRoam 0.2)
-vendor/
-
 # Runtime state: agents, journal, hub token, logs
 data/
 hub/state.json

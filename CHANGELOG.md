@@ -12,7 +12,8 @@ Riscrittura come hub multi-agente ispirato a Pi Roam.
   configurazione MCP esistente.
 - Sicurezza: token e controllo `Host` contro CSRF e DNS rebinding; porta esclusiva (`SO_EXCLUSIVEADDRUSE`).
 - Freno d'emergenza Ctrl+Alt+P. Pausa e stop dell'utente non si annullano via MCP.
-- Non dipende più da `vendor/opensky`.
+- Non dipende più da OpenSky: la cartella locale `vendor/opensky` è stata cancellata e i suoi riferimenti tolti da
+  `.gitignore` e dal workspace.
 - Rimossi `hub/roam_hub.py` e `mcp/uia_helper.py`, sostituiti dal pacchetto `freeroam/`.
 - Documentazione: `docs/setup.md`, `docs/usage.md`, `docs/architecture.md`, `AGENTS.md`,
   `skill/references/tools.md`.

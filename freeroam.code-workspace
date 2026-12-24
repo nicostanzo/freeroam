@@ -23,7 +23,6 @@
   ],
   "settings": {
     "files.exclude": {
-      "vendor": true,
       "data": true,
       "**/__pycache__": true
     },
