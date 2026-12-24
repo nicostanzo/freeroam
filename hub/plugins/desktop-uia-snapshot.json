@@ -1,10 +1,10 @@
 {
   "id": "desktop-uia-snapshot",
-  "name": "Snapshot UIA Finestre",
-  "description": "Read active windows and foreground UIA accessibility tree (zero pixels).",
-  "mode": "uia_only",
+  "name": "Snapshot UIA della finestra attiva",
+  "description": "Legge l'albero di accessibilità della finestra in primo piano (zero pixel).",
+  "params": [],
   "steps": [
-    { "op": "list_windows" },
-    { "op": "ui_tree", "args": { "max_depth": 5, "max_items": 60 } }
-  ]
+    { "op": "say", "args": { "text": "Leggo la finestra attiva" } }
+  ],
+  "return_ui_tree": true
 }

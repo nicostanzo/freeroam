@@ -1,0 +1,13 @@
+{
+  "id": "nota-veloce",
+  "name": "Nota veloce nel Blocco note",
+  "description": "Apre il Blocco note e scrive il testo indicato. Parametro: testo. (Windows in italiano: la finestra si chiama 'Blocco note'.)",
+  "params": ["testo"],
+  "steps": [
+    { "op": "say", "args": { "text": "Apro il Blocco note" } },
+    { "op": "open", "args": { "target": "notepad" } },
+    { "op": "wait", "args": { "ms": 1500 } },
+    { "op": "type", "args": { "title": "Blocco note", "text": "{{testo}}" } }
+  ],
+  "return_ui_tree": false
+}

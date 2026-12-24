@@ -1,13 +1,30 @@
 {
   "folders": [
-    { "name": "FreeRoam (Root)", "path": "." },
-    { "name": "MCP Server & UIA", "path": "mcp" },
-    { "name": "Hub & Plugins", "path": "hub" },
-    { "name": "Skill", "path": "skill" }
+    {
+      "name": "FreeRoam (Root)",
+      "path": "."
+    },
+    {
+      "name": "Hub (Python)",
+      "path": "freeroam"
+    },
+    {
+      "name": "MCP Bridge",
+      "path": "mcp"
+    },
+    {
+      "name": "Plugins",
+      "path": "hub/plugins"
+    },
+    {
+      "name": "Skill",
+      "path": "skill"
+    }
   ],
   "settings": {
     "files.exclude": {
-      "vendor/opensky/node_modules": true,
+      "vendor": true,
+      "data": true,
       "**/__pycache__": true
     },
     "editor.formatOnSave": true

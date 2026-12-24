@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FreeRoam Hub</title>
+<style>
+  :root{--bg:#0e1117;--card:#161b22;--line:#30363d;--muted:#8b949e;--fg:#e6edf3;--accent:#58a6ff}
+  *{box-sizing:border-box}
+  body{font-family:"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--fg);margin:0;padding:20px}
+  header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  h1{margin:0;font-size:20px}
+  .sub{color:var(--muted);font-size:13px}
+  .grow{flex:1}
+  button{background:#21262d;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer;font-size:12px}
+  button:hover{border-color:var(--accent)}
+  button.danger{background:#da3633;border-color:#da3633;color:#fff}
+  button.go{background:#238636;border-color:#238636;color:#fff}
+  .grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px}
+  @media (max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .card h2{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent)}
+  #map{position:relative;width:100%;background:#0d1117;border:1px solid #21262d;border-radius:8px;overflow:hidden}
+  .win{position:absolute;border:1px solid #30363d;background:#161b2288;color:#6e7681;font-size:10px;overflow:hidden;white-space:nowrap;padding:1px 3px}
+  .cur{position:absolute;transition:left .12s linear,top .12s linear;pointer-events:none;z-index:5}
+  .cur span{font-size:10px;font-weight:700;color:#0d1117;padding:0 5px;border-radius:9px;margin-left:12px;white-space:nowrap}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td,th{padding:7px 6px;border-bottom:1px solid #21262d;text-align:left;vertical-align:middle}
+  th{color:var(--muted);font-weight:500;font-size:11px;text-transform:uppercase}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+  .st{font-size:11px;padding:2px 8px;border-radius:999px}
+  .st.active{background:#23863633;color:#3fb950}.st.paused{background:#9e6a0333;color:#d29922}.st.stopped{background:#da363333;color:#ff7b72}
+  .muted{color:var(--muted)}
+  #journal{font-family:Consolas,monospace;font-size:12px;max-height:420px;overflow:auto}
+  #journal div{padding:3px 0;border-bottom:1px solid #21262d}
+  #banner{display:none;background:#da3633;color:#fff;padding:10px 14px;border-radius:8px;margin-bottom:14px;font-weight:600}
+  code{background:#0d1117;padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>FreeRoam Hub</h1><div class="sub">Agenti locali con il proprio cursore sullo schermo · gestiti da Antigravity via MCP · nessuna API esterna</div></div>
+  <div class="grow"></div>
+  <button class="go" onclick="demo()">▶ Demo 3 agenti</button>
+  <button id="pauseAll" class="danger" onclick="togglePause()">⏸ Pausa tutti</button>
+</header>
+<div id="banner">Tutti gli agenti sono in pausa. Premi <b>Ctrl+Alt+P</b> o "Riprendi tutti".</div>
+<div class="grid">
+  <div class="card">
+    <h2>Schermo live</h2>
+    <div id="map"></div>
+  </div>
+  <div class="card">
+    <h2>Agenti</h2>
+    <table><thead><tr><th>Agente</th><th>Stato</th><th>Sta facendo</th><th>Az.</th><th></th></tr></thead><tbody id="agents"></tbody></table>
+    <p class="muted" style="font-size:12px;margin-bottom:0">Pausa/stop dalla dashboard o da <code>Ctrl+Alt+P</code> sono dell'utente: un agente non può riattivarsi da solo.</p>
+  </div>
+  <div class="card" style="grid-column:1/-1">
+    <h2>Journal</h2>
+    <div id="journal"></div>
+  </div>
+</div>
+<script>
+const TOKEN = "__TOKEN__";
+const H = {"X-FreeRoam-Token": TOKEN, "Content-Type": "application/json"};
+const api = (p, body) => fetch(p, body === undefined ? {headers: H} : {method: "POST", headers: H, body: JSON.stringify(body)}).then(r => r.json());
+let state = {agents: [], screen: [0, 0, 1920, 1080], global_pause: false};
+let windows = [];
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function scale() {
+  const map = document.getElementById("map");
+  const [, , w, h] = state.screen;
+  map.style.height = (map.clientWidth * h / w) + "px";
+  return map.clientWidth / w;
+}
+function drawMap() {
+  const map = document.getElementById("map");
+  const k = scale(), [ox, oy] = state.screen;
+  let html = windows.filter(w => !w.minimized).slice(0, 25).reverse().map(w => {
+    const [l, t, r, b] = w.rect;
+    return `<div class="win" style="left:${(l-ox)*k}px;top:${(t-oy)*k}px;width:${(r-l)*k}px;height:${(b-t)*k}px">${esc(w.title)}</div>`;
+  }).join("");
+  html += state.agents.filter(a => a.visible).map(a => `<div class="cur" data-n="${esc(a.name)}" style="left:${(a.x-ox)*k}px;top:${(a.y-oy)*k}px">
+    <svg width="14" height="18" viewBox="0 0 16 26" style="position:absolute"><path d="M0 0 0 22 5 17 9 26 13 24 9 16 16 16Z" fill="${a.status==='active'?a.color:'#8b949e'}" stroke="#0d1117"/></svg>
+    <span style="background:${a.status==='active'?a.color:'#8b949e'}">${esc(a.name)}</span></div>`).join("");
+  map.innerHTML = html;
+}
+function drawAgents() {
+  document.getElementById("agents").innerHTML = state.agents.map(a => {
+    const n = esc(JSON.stringify(a.name)).replace(/'/g, "&#39;");
+    const btn = a.status === "active"
+      ? `<button onclick='ctl("pause",${n})'>Pausa</button>`
+      : `<button onclick='ctl("resume",${n})'>Riprendi</button>`;
+    return `<tr><td><span class="dot" style="background:${a.color}"></span>${esc(a.name)}</td>
+      <td><span class="st ${a.status}">${a.status}</span></td>
+      <td class="muted">${esc(a.say || a.doing || (a.idle_s < 60 ? "—" : "inattivo da " + Math.round(a.idle_s/60) + " min"))}</td>
+      <td>${a.actions}</td>
+      <td style="white-space:nowrap">${btn} <button onclick='ctl("stop",${n})'>Stop</button> <button onclick='ctl("remove",${n})'>✕</button></td></tr>`;
+  }).join("") || `<tr><td colspan="5" class="muted">Nessun agente. Avvia la demo o chiedi a un agente di Antigravity di usare <code>roam_join</code>.</td></tr>`;
+  document.getElementById("banner").style.display = state.global_pause ? "block" : "none";
+  document.getElementById("pauseAll").textContent = state.global_pause ? "▶ Riprendi tutti" : "⏸ Pausa tutti";
+  document.getElementById("pauseAll").className = state.global_pause ? "go" : "danger";
+}
+async function pollState() {
+  try { state = await api("/api/state"); drawMap(); drawAgents(); } catch (e) {}
+  setTimeout(pollState, 200);
+}
+async function pollWindows() {
+  try { windows = (await api("/api/windows")).windows || []; } catch (e) {}
+  setTimeout(pollWindows, 3000);
+}
+async function pollJournal() {
+  try {
+    const rows = await api("/api/journal?limit=80");
+    document.getElementById("journal").innerHTML = rows.map(r =>
+      `<div><span class="muted">${esc(r.ts.slice(11))}</span> <b>${esc(r.agent || "hub")}</b> ${esc(r.kind)} <span class="muted">${esc(r.detail ? JSON.stringify(r.detail) : "")}</span></div>`).join("");
+  } catch (e) {}
+  setTimeout(pollJournal, 1500);
+}
+const ctl = (action, target) => api("/api/control", {action, target}).then(s => { state = s; drawAgents(); });
+const togglePause = () => ctl(state.global_pause ? "resume" : "pause", "all");
+const demo = () => api("/api/demo", {agents: 3, seconds: 40});
+window.addEventListener("resize", drawMap);
+pollWindows(); pollState(); pollJournal();
+</script>
+</body>
+</html>

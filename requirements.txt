@@ -1,0 +1,5 @@
+# FreeRoam hub (Windows only). Tested with Python 3.11.
+uiautomation>=2.0.18
+pywin32>=306
+mss>=9.0
+pillow>=10.0
