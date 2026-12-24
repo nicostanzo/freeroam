@@ -50,6 +50,7 @@ class Agent:
         self.ripples = []  # (x, y, t0)
         self.cache_hwnd = None
         self.cache = {}
+        self.is_blocked = None  # set by Registry: a pause, stop or the killswitch interrupts the glide
         self._pool = ThreadPoolExecutor(
             max_workers=1, thread_name_prefix=f"agent-{name}", initializer=auto.InitializeUIAutomationInCurrentThread
         )
@@ -66,13 +67,22 @@ class Agent:
         return self._dur > 0 and now - self._t0 < self._dur
 
     def glide(self, x, y, speed=1.0):
-        """Move the virtual cursor (never the real mouse) and wait until it arrives."""
+        """Move the virtual cursor (never the real mouse) and wait until it arrives.
+        A pause, stop or the killswitch cuts the glide short."""
         now = time.time()
         cur = self.position(now)
         dist = math.hypot(x - cur[0], y - cur[1])
         dur = max(0.12, min(0.75, 0.12 + dist / 2600.0)) * max(0.1, speed)
         self._from, self._to, self._t0, self._dur = cur, (int(x), int(y)), now, dur
-        time.sleep(dur)
+        end = now + dur
+        while True:
+            if self.is_blocked and self.is_blocked():
+                self._dur = 0.0
+                raise AgentBlocked("Action interrupted: pause, stop or killswitch.")
+            left = end - time.time()
+            if left <= 0:
+                return
+            time.sleep(min(0.03, left))
 
     def ripple(self, x=None, y=None):
         if x is None:
@@ -115,12 +125,16 @@ class Registry:
         self.agents = {}
         self.client_default = {}
         self.global_pause = False
+        self.killed = store.get_meta("killed") == "1"  # killswitch: survives restarts, only the user re-arms it
+        if self.killed:
+            desktop.STOP.set()
         self._counter = 0
         vx, vy, vw, vh = desktop.virtual_screen()
         self.screen = (vx, vy, vw, vh)
         for row in store.load_agents():
             a = Agent(row["name"], row["color"], row["x"] or vx + vw // 2, row["y"] or vy + vh // 2,
                       created_at=row["created_at"], actions=row["actions"], status=row["status"])
+            self._wire(a)
             a.last_seen = row["last_seen"]
             if a.status == "paused":
                 a.status = "active"  # a restart clears pauses, keeps stops
@@ -132,6 +146,9 @@ class Registry:
                     pass
 
     # ---- identity
+    def _wire(self, a):
+        a.is_blocked = lambda: self.killed or self.global_pause or a.status != "active"
+
     def _new_color(self):
         used = {a.color for a in self.agents.values() if a.status != "stopped"}
         for c in PALETTE:
@@ -152,6 +169,7 @@ class Registry:
             x = vx + vw // 2 + ((i % 4) - 1.5) * 140
             y = vy + vh // 2 + ((i // 4) % 3 - 1) * 120
             a = Agent(name, self._new_color(), int(x), int(y))
+            self._wire(a)
             self.agents[name] = a
         self.persist(a)
         self.store.log(name, "join", {"color": a.color})
@@ -183,6 +201,9 @@ class Registry:
 
     # ---- running work on an agent's worker
     def check(self, a):
+        if self.killed:
+            raise AgentBlocked("KILLSWITCH is engaged: every agent is frozen. Only the user can re-arm it "
+                               "from the dashboard.")
         if self.global_pause:
             raise AgentBlocked("All agents are paused (the user's global pause: Ctrl+Alt+P or the dashboard). "
                                "Wait for the user to resume.")
@@ -209,7 +230,28 @@ class Registry:
     # ---- management
     def control(self, action, target, value=None, source="mcp"):
         action = (action or "").lower()
+        if action in ("kill", "rearm") and source != "user":
+            raise RuntimeError(f"'{action}' belongs to the user: the killswitch is engaged or re-armed only from "
+                               "the dashboard or the hotkey.")
         with self.lock:
+            if action == "kill":
+                self.killed = True
+                self.global_pause = False
+                self.store.set_meta("killed", "1")
+                desktop.STOP.set()
+                self.store.log(None, "killswitch", {"engaged": True, "source": source})
+                return self.state()
+            if action == "rearm":
+                self.killed = False
+                self.global_pause = False
+                self.store.set_meta("killed", "0")
+                desktop.STOP.clear()
+                self.store.log(None, "killswitch", {"engaged": False, "source": source})
+                return self.state()
+            if self.killed and source != "user":
+                raise RuntimeError("KILLSWITCH is engaged: no actions until the user re-arms it from the dashboard.")
+            if self.killed and action in ("resume", "start"):
+                raise RuntimeError("KILLSWITCH is engaged: only 'rearm' clears it (from the dashboard).")
             if target in (None, "", "all", "*"):
                 if action == "pause":
                     if source == "user":
@@ -281,13 +323,16 @@ class Registry:
         return self.state()
 
     def toggle_global_pause(self):
+        if self.killed:
+            return self.state()
         return self.control("resume" if self.global_pause else "pause", "all", source="user")
 
     def state(self):
         now = time.time()
         with self.lock:
             agents = [a.snapshot(now) for a in self.agents.values()]
-        return {"global_pause": self.global_pause, "screen": list(self.screen), "agents": agents}
+        return {"global_pause": self.global_pause, "killed": self.killed, "screen": list(self.screen),
+                "agents": agents}
 
     def render_state(self, now):
         """What the overlay draws (called ~60 times a second)."""

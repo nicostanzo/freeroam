@@ -24,6 +24,19 @@ user32 = ctypes.windll.user32
 # so agents never interleave clicks or keystrokes.
 INPUT_LOCK = threading.RLock()
 
+# Set while the killswitch is engaged: real-input primitives check it between
+# steps and bail out instead of finishing a click or a long typed string.
+STOP = threading.Event()
+
+
+class Interrupted(RuntimeError):
+    pass
+
+
+def _check_stop():
+    if STOP.is_set():
+        raise Interrupted("Interrupted by the killswitch.")
+
 INTERACTIVE_TYPES = {
     "ButtonControl": "Button",
     "EditControl": "Edit",
@@ -337,10 +350,12 @@ def real_cursor():
 def click(x, y, button="left", count=1, restore=True):
     down, up = (0x0008, 0x0010) if button == "right" else (0x0002, 0x0004)
     with INPUT_LOCK:
+        _check_stop()
         saved = real_cursor()
         user32.SetCursorPos(int(x), int(y))
         time.sleep(0.02)
         for _ in range(max(1, min(3, int(count)))):
+            _check_stop()
             _send(_mouse(down), _mouse(up))
             time.sleep(0.04)
         if restore:
@@ -350,6 +365,7 @@ def click(x, y, button="left", count=1, restore=True):
 
 def scroll(dy, x=None, y=None):
     with INPUT_LOCK:
+        _check_stop()
         saved = real_cursor()
         if x is not None and y is not None:
             user32.SetCursorPos(int(x), int(y))
@@ -364,6 +380,7 @@ def scroll(dy, x=None, y=None):
 def type_text(text):
     with INPUT_LOCK:
         for ch in str(text):
+            _check_stop()
             if ch == "\n":
                 send_keys("enter")
                 continue
@@ -406,6 +423,7 @@ def send_keys(chord):
     if not keys:
         raise RuntimeError("Empty key combination.")
     with INPUT_LOCK:
+        _check_stop()
         downs = [_key(vk=k, flags=0x0001 if k in EXTENDED else 0) for k in keys]
         ups = [_key(vk=k, flags=(0x0001 if k in EXTENDED else 0) | 0x0002) for k in reversed(keys)]
         _send(*downs, *ups)

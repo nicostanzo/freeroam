@@ -12,9 +12,23 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def user_api(path, body=None):
+    """Call the hub API as the user (token from data/hub.json)."""
+    info = json.loads((ROOT / "data" / "hub.json").read_text(encoding="utf-8"))
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{info['port']}{path}",
+        method="POST" if body is not None else "GET",
+        data=json.dumps(body).encode() if body is not None else None,
+        headers={"X-FreeRoam-Token": info["token"], "Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=5) as res:
+        return json.loads(res.read())
 
 
 class Bridge:
@@ -141,6 +155,23 @@ def main():
         b.tool("roam_move", agent=a2, x=600, y=600)
         check(True, "resumed agent works again")
 
+        st = user_api("/api/control", {"action": "kill", "target": "all"})
+        check(st.get("killed") is True, "killswitch engages (user)")
+        try:
+            b.tool("roam_move", agent=a1, x=100, y=100)
+            check(False, "agent blocked while killswitch engaged")
+        except RuntimeError as exc:
+            check("KILLSWITCH" in str(exc), "agent blocked while killswitch engaged")
+        try:
+            b.tool("roam_control", action="resume", target="all")
+            check(False, "MCP cannot resume while killed")
+        except RuntimeError as exc:
+            check("KILLSWITCH" in str(exc), "MCP cannot resume while killed")
+        st = user_api("/api/control", {"action": "rearm", "target": "all"})
+        check(st.get("killed") is False, "killswitch re-armed (user)")
+        b.tool("roam_move", agent=a1, x=700, y=700)
+        check(True, "agent works again after rearm")
+
         st = b.tool("roam_agents")
         check({a1, a2} <= {a["name"] for a in st["agents"]}, "roam_agents lists both")
         j = b.tool("roam_journal", limit=10)
@@ -155,6 +186,11 @@ def main():
         for ag in (a1, a2):
             b.tool("roam_control", action="remove", target=ag)
     finally:
+        try:
+            if user_api("/api/state").get("killed"):
+                user_api("/api/control", {"action": "rearm", "target": "all"})
+        except Exception:
+            pass
         form.kill()
         b.p.kill()
     print("\nRESULT:", "FAILED" if check.failed else "ALL OK")

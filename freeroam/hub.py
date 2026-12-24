@@ -61,6 +61,25 @@ class Hub:
                        encoding="utf-8")
         os.replace(tmp, HUB_FILE)
 
+    def kill_process(self):
+        """Hard kill: terminate the hub process right now, no clean shutdown. The
+        killswitch stays engaged on disk, so a restarted hub is still frozen."""
+        try:
+            self.store.log(None, "hub_kill", {"pid": os.getpid()})
+        except Exception:
+            pass
+        for a in list(self.registry.agents.values()):
+            try:
+                self.registry.persist(a)
+            except Exception:
+                pass
+        try:
+            if json.loads(HUB_FILE.read_text(encoding="utf-8")).get("pid") == os.getpid():
+                HUB_FILE.unlink()
+        except Exception:
+            pass
+        os._exit(0)
+
     def shutdown(self):
         if self.stopping.is_set():
             return
@@ -163,6 +182,10 @@ def make_handler(hub):
                         result = {"isError": True, "content": [{"type": "text", "text": str(exc)}]}
                     return self._send(200, result)
                 if url.path == "/api/control":
+                    if body.get("action") == "kill_hub":
+                        hub.registry.control("kill", "all", source="user")
+                        threading.Timer(0.2, hub.kill_process).start()
+                        return self._send(200, {**hub.registry.state(), "hub_killing": True})
                     return self._send(200, hub.registry.control(body.get("action"), body.get("target"), body.get("value"),
                                                                 source="user"))
                 if url.path == "/api/demo":
@@ -224,17 +247,36 @@ def run_demo(hub, n, seconds):
         time.sleep(0.4)
 
 
+MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_NOREPEAT = 0x0001, 0x0002, 0x0004, 0x4000
+
+
 def hotkey_loop(hub):
-    """Ctrl+Alt+P: pause / resume every agent (the user's emergency brake)."""
+    """Ctrl+Alt+P: pause / resume every agent (the user's emergency brake).
+    Ctrl+Alt+K: engage the killswitch (freeze everything).
+    Ctrl+Alt+Shift+K: engage the killswitch and kill the hub process now."""
     user32 = ctypes.windll.user32
-    if not user32.RegisterHotKey(None, 1, 0x0002 | 0x0001 | 0x4000, ord("P")):
-        print("Ctrl+Alt+P hotkey unavailable (already used by another app)", flush=True)
-        return
+    hotkeys = (
+        (1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, ord("P"), "Ctrl+Alt+P"),
+        (2, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, ord("K"), "Ctrl+Alt+K"),
+        (3, MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, ord("K"), "Ctrl+Alt+Shift+K"),
+    )
+    for hid, mods, vk, label in hotkeys:
+        if not user32.RegisterHotKey(None, hid, mods, vk):
+            print(f"{label} hotkey unavailable (already used by another app)", flush=True)
     msg = wintypes.MSG()
     while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
         if msg.message == 0x0312:
-            st = hub.registry.toggle_global_pause()
-            hub.store.log(None, "hotkey", {"global_pause": st["global_pause"]})
+            hid = int(msg.wParam)
+            if hid == 1:
+                if hub.registry.killed:
+                    continue
+                st = hub.registry.toggle_global_pause()
+                hub.store.log(None, "hotkey", {"global_pause": st["global_pause"]})
+            elif hid == 2:
+                hub.registry.control("kill", "all", source="user")
+            elif hid == 3:
+                hub.registry.control("kill", "all", source="user")
+                threading.Timer(0.2, hub.kill_process).start()
 
 
 def serve(port=DEFAULT_PORT, speed=1.0, overlay=True):

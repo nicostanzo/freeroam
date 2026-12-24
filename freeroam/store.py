@@ -24,6 +24,10 @@ CREATE TABLE IF NOT EXISTS journal (
     detail  TEXT
 );
 CREATE INDEX IF NOT EXISTS journal_agent ON journal(agent, id);
+CREATE TABLE IF NOT EXISTS meta (
+    key    TEXT PRIMARY KEY,
+    value  TEXT NOT NULL
+);
 """
 
 
@@ -57,6 +61,18 @@ class Store:
     def rename_agent(self, old, new):
         with self._lock:
             self._db.execute("UPDATE agents SET name=? WHERE name=?", (new, old))
+
+    def get_meta(self, key, default=None):
+        with self._lock:
+            row = self._db.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+        return row[0] if row else default
+
+    def set_meta(self, key, value):
+        with self._lock:
+            self._db.execute(
+                "INSERT INTO meta(key, value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (key, str(value)),
+            )
 
     def log(self, agent, kind, detail=None):
         with self._lock:

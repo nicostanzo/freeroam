@@ -31,10 +31,17 @@ python -m freeroam serve --no-overlay     # without on-screen cursors (API only)
 - **Live screen:** a map of the windows and the agents' cursors, refreshed 5 times a second.
 - **Agents:** status, current action, number of actions, and the Pause/Resume, Stop and ✕ (remove) buttons.
 - **Pause all / Resume all:** same as **Ctrl+Alt+P**.
+- **Killswitch / Rearm:** same as **Ctrl+Alt+K**. Freezes every agent at once: in-flight actions are interrupted
+  between steps, every tool call is refused, and MCP cannot re-arm it. The state is saved in `data\state.db`, so it
+  survives a hub restart. Only **Rearm** (with confirmation) clears it.
+- **Kill hub now:** same as **Ctrl+Alt+Shift+K**. Engages the killswitch and terminates the hub process immediately,
+  without a clean shutdown. The killswitch stays engaged after a restart until you rearm it.
 - **Journal:** the latest 80 actions.
 - **Demo: 3 agents:** try the show without any AI.
 
-Pause and stop from the dashboard or Ctrl+Alt+P belong to **the user**: an agent cannot undo them over MCP.
+Pause and stop from the dashboard or Ctrl+Alt+P belong to **the user**: an agent cannot undo them over MCP. The
+killswitch belongs to the user too: `roam_control` cannot engage or clear it, and while it is engaged only
+`roam_agents` and `roam_journal` still answer over MCP.
 
 ## What to ask the agent (example prompts)
 
@@ -95,7 +102,7 @@ every call, so nothing needs restarting.
 
 | File | Contents |
 | --- | --- |
-| `data\state.db` | SQLite: the agents (name, color, status, position, counters) and the journal, up to 5000 rows |
+| `data\state.db` | SQLite: the agents (name, color, status, position, counters), the journal (up to 5000 rows) and `meta` (the killswitch flag) |
 | `data\hub.json` | port, pid and token of the running hub; the bridge and the CLI read it |
 | `data\hub.log` | the hub's log when it runs in the background |
 
@@ -107,4 +114,5 @@ every call, so nothing needs restarting.
 - Every API call needs the token from `data\hub.json` (header `X-FreeRoam-Token`) and a local `Host` header. That way
   a web page open in your browser cannot drive your desktop.
 - An agent using FreeRoam can do on the desktop **everything you could do**. Keep an eye on the cursors and press
-  **Ctrl+Alt+P** if something looks wrong.
+  **Ctrl+Alt+P** to pause, **Ctrl+Alt+K** for the killswitch or **Ctrl+Alt+Shift+K** to also kill the hub process if
+  something looks wrong.

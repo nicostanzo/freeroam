@@ -117,18 +117,21 @@ Each step's `args` are those of the tool with the same name; `wait` uses `ms`, a
 
 ## Management
 
-- `roam_agents` returns `{ "global_pause", "screen", "agents": [ { "name", "color", "status", "x", "y", "doing", "say",
+- `roam_agents` returns `{ "global_pause", "killed", "screen", "agents": [ { "name", "color", "status", "x", "y", "doing", "say",
   "actions", "idle_s", "visible", "locked_by_user" } ] }`.
 - `roam_control` takes for example `{ "action": "pause", "target": "Gemini-Mail" }` or
   `{ "action": "pause", "target": "all" }`.
   - Actions: `pause`, `resume`, `stop`, `remove`, `rename` (`value` = new name), `color` (`value` = `#RRGGBB`).
   - An agent with `locked_by_user: true` was stopped by the user: `resume` over MCP is refused.
+  - When `killed` is true the **killswitch** is engaged (user-only, Ctrl+Alt+K or the dashboard): every tool except
+    `roam_agents` and `roam_journal` is refused, and `roam_control` cannot resume or rearm it.
 - `roam_journal` takes `{ "limit": 30, "agent": "Gemini-Mail" }` and returns the latest actions, newest first.
 
 ## Common errors
 
 | Message | What to do |
 | --- | --- |
+| `KILLSWITCH is engaged` | stop, tell the user; only the user can rearm from the dashboard |
 | `... is paused` / `global pause` | stop and tell the user |
 | `... was stopped` | do not perform any more desktop actions |
 | `Element '...' not found` | read `roam_ui_tree` again; use part of the name or a higher `max_depth` |

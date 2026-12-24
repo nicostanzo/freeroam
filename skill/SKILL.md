@@ -47,6 +47,9 @@ Full tool reference with examples: [references/tools.md](references/tools.md).
 - If a tool says you are **paused** or **stopped**, stop acting on the desktop and tell the user. Don't try to
   resume yourself with `roam_control`: an agent stopped by the user (dashboard or **Ctrl+Alt+P**) can only be resumed
   by the user.
+- If a tool says **KILLSWITCH is engaged** (`roam_agents` shows `"killed": true`), the user froze everything from the
+  dashboard or **Ctrl+Alt+K**. Stop calling tools and wait; only the user can rearm it. `roam_control` cannot engage
+  or clear the killswitch.
 - Don't close windows, delete data, send messages or buy anything unless the user explicitly asked for it.
 - Don't interfere with another agent's cursor: work on your own windows.
 

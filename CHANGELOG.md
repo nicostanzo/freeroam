@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Killswitch (user-only): Ctrl+Alt+K or the dashboard freezes every agent immediately and interrupts in-flight
+  actions (glide, wait, click/scroll/typing primitives); every tool except `roam_agents` and `roam_journal` is
+  refused, MCP cannot rearm it, and the state survives restarts in the new `meta` table. Ctrl+Alt+Shift+K or
+  "Kill hub now" also terminates the hub process immediately. Only "Rearm" from the dashboard clears it.
 - Everything translated to English: docs, skill, tool descriptions and messages, dashboard, overlay, CLI, tests.
 - Default agent names are now `Agent-1`, `Agent-2`… (they were `Agente-N`).
 - The `nota-veloce` plugin is now `quick-note`, with the Notepad window title as a `window` parameter (it depends on

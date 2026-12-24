@@ -70,6 +70,7 @@ python -m freeroam serve --speed 0.6   # in the foreground, faster animations
 ```
 
 - **Ctrl+Alt+P** pauses or resumes all agents (emergency brake).
+- **Ctrl+Alt+K** engages the killswitch: every agent is frozen immediately (in-flight actions are interrupted) and nothing can re-arm it over MCP; it survives a hub restart. **Ctrl+Alt+Shift+K** also kills the hub process at once. Both are on the dashboard too; only "Rearm" clears the killswitch.
 - From Antigravity you can say for example: *"Join as Gemini-Research and open the network settings"*,
   *"Show me the active agents"*, or *"Pause Gemini-Mail"*.
 - End-to-end test: `python tests/smoke_mcp.py` opens a test window and two agents work on it in parallel.

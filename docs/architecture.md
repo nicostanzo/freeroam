@@ -89,7 +89,7 @@ All routes under `/api/` except `health` need the `X-FreeRoam-Token` header. All
 | `GET /api/windows` | — | `{windows}` |
 | `GET /api/journal` | `?limit=&agent=` | `[ {id, ts, agent, kind, detail} ]` |
 | `GET /api/plugins` | — | `{plugins}` |
-| `POST /api/control` | `{action, target, value}` | state; **source = user**, i.e. with the user's powers |
+| `POST /api/control` | `{action, target, value}` | state; **source = user**, i.e. with the user's powers. Extra actions: `kill`, `rearm`, `kill_hub` |
 | `POST /api/demo` | `{agents, seconds}` | `{ok}` |
 | `POST /api/shutdown` | `{}` | `{ok}` |
 
@@ -99,7 +99,15 @@ All routes under `/api/` except `health` need the `X-FreeRoam-Token` header. All
 - `Agent.locked_by_user` is true when the pause or stop came from the dashboard or the hotkey. Then
   `roam_control resume` over MCP is refused.
 - `Registry.global_pause` is only set from the dashboard or the hotkey, and blocks everyone.
-- When the hub restarts, pauses are cleared and stops are kept.
+- `Registry.killed` is the killswitch. Set by `control("kill", ..., source="user")` (dashboard, Ctrl+Alt+K) and
+  cleared only by `control("rearm", ..., source="user")` (dashboard). It is stored in the `meta` table (`killed=1`),
+  so it survives a hub restart; when the hub restarts, pauses are cleared and stops are kept.
+- While `killed` is true: `Registry.check()` refuses everything; `tools.call()` refuses every tool except
+  `roam_agents` and `roam_journal`; `roam_control` can neither resume nor rearm; `desktop.STOP` is set so
+  `glide()` and the real-input primitives (`click`, `scroll`, `type_text`, `send_keys`) bail out mid-action;
+  `h_wait` checks the state while sleeping.
+- Hard kill: `Hub.kill_process()` logs `hub_kill`, persists the agents, removes `hub.json` and calls `os._exit(0)`.
+  `/api/control {action: "kill_hub"}` and Ctrl+Alt+Shift+K engage the killswitch and schedule it 0.2 s later.
 - `Registry.check()` runs before every action tool and between the steps of `roam_batch`. The tools in `UNGATED`
   (`roam_windows`, `roam_plugins`, `roam_say`) also work while paused.
 - A cursor disappears after 15 minutes without calls (`HIDE_AFTER_IDLE`) and comes back on the next call.
@@ -110,6 +118,7 @@ SQLite schema (`store.py`):
 ```sql
 agents(name PK, color, status, created_at, last_seen, actions, x, y)
 journal(id PK AUTOINCREMENT, ts, agent, kind, detail JSON)   -- the latest 5000 rows are kept
+meta(key PK, value)                                          -- killed=1 while the killswitch is engaged
 ```
 
 ## How to add a tool

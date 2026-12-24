@@ -9,6 +9,7 @@ from pathlib import Path
 import uiautomation as auto
 
 from . import desktop
+from .agents import AgentBlocked
 
 PLUGINS_DIR = Path(__file__).resolve().parent.parent / "hub" / "plugins"
 
@@ -251,7 +252,13 @@ def h_focus_window(a, hub, args):
 
 def h_wait(a, hub, args):
     ms = max(0, min(10000, float(args.get("ms", 500))))
-    time.sleep(ms / 1000.0)
+    end = time.time() + ms / 1000.0
+    while True:
+        hub.registry.check(a)
+        left = end - time.time()
+        if left <= 0:
+            break
+        time.sleep(min(0.05, left))
     return {"ok": True, "ms": ms}
 
 
@@ -340,6 +347,9 @@ def call(hub, name, args, client):
     """Dispatch one MCP tool call. Returns an MCP tool result."""
     args = dict(args or {})
     reg = hub.registry
+    if reg.killed and name not in ("roam_agents", "roam_journal"):
+        raise AgentBlocked("KILLSWITCH is engaged: every agent is frozen. Only the user can re-arm it "
+                           "from the dashboard.")
     if name == "roam_join":
         agent = reg.resolve(args.get("name"), client)
         if args.get("color"):
