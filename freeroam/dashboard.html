@@ -44,6 +44,7 @@
   <div class="grow"></div>
   <button class="go" onclick="demo()">▶ Demo: 3 agents</button>
   <button id="pauseAll" class="danger" onclick="togglePause()">⏸ Pause all</button>
+  <button id="stopAll" class="danger" onclick="stopAll()">⏹ Stop all</button>
   <button id="killAll" class="danger" onclick="toggleKill()">⛔ Killswitch</button>
   <button class="danger" onclick="killHub()">☠ Kill hub now</button>
 </header>
@@ -125,6 +126,7 @@ function drawAgents() {
   pa.textContent = state.global_pause ? "▶ Resume all" : "⏸ Pause all";
   pa.className = state.global_pause ? "go" : "danger";
   pa.disabled = killed;
+  document.getElementById("stopAll").disabled = killed;
 }
 async function pollState() {
   try { state = await api("/api/state"); drawMap(); drawAgents(); } catch (e) {}
@@ -144,6 +146,9 @@ async function pollJournal() {
 }
 const ctl = (action, target) => api("/api/control", {action, target}).then(s => { state = s; drawAgents(); });
 const togglePause = () => ctl(state.global_pause ? "resume" : "pause", "all");
+const stopAll = () => {
+  if (confirm("Stop all agents? Only the user can resume them from the dashboard.")) ctl("stop", "all");
+};
 const toggleKill = () => {
   if (state.killed) {
     if (confirm("Rearm all agents? The killswitch will be disengaged.")) ctl("rearm", "all");

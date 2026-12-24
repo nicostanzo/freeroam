@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Dashboard: new **Stop all** button (user-only stop of every agent, with confirmation; disabled while the
+  killswitch is engaged). Stopped agents can be resumed only by the user.
 - Privacy-minded activity logging (GDPR): journal rows are hash-chained (SHA-256, `prev_hash`/`hash`),
   minimised by default (`FREEROAM_LOG_DETAIL=minimal`: typed text, bubbles, element names, plugin values, errors
   and user paths are redacted to lengths/types; legacy rows are migrated once), purged after 30 days
