@@ -1,0 +1,15 @@
+{
+  "folders": [
+    { "name": "FreeRoam (Root)", "path": "." },
+    { "name": "MCP Server & UIA", "path": "mcp" },
+    { "name": "Hub & Plugins", "path": "hub" },
+    { "name": "Skill", "path": "skill" }
+  ],
+  "settings": {
+    "files.exclude": {
+      "vendor/opensky/node_modules": true,
+      "**/__pycache__": true
+    },
+    "editor.formatOnSave": true
+  }
+}

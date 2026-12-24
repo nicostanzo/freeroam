@@ -1,0 +1,13 @@
+# Upstream runtime (install locally via git clone + npm install --omit=dev)
+vendor/
+
+# Runtime state & caches
+hub/state.json
+hub/state.tmp
+**/__pycache__/
+*.pyc
+node_modules/
+.env
+*.log
+.DS_Store
+Thumbs.db
