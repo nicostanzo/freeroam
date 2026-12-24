@@ -1,64 +1,64 @@
-# AGENTS.md: guida per le AI che lavorano su questo repository
+# AGENTS.md: guide for AIs working on this repository
 
-FreeRoam è un hub locale per Windows. Più agenti AI (Antigravity, Claude Code, qualsiasi client MCP) lavorano sul
-desktop insieme, ognuno con il proprio cursore colorato disegnato da un overlay trasparente. Non ci sono chiavi API
-esterne: l'hub non chiama nessun modello.
+FreeRoam is a local hub for Windows. Several AI agents (Antigravity, Claude Code, any MCP client) work on the desktop
+together, each with its own colored cursor drawn by a transparent overlay. No external API keys: the hub never calls
+a model.
 
-- **Usare FreeRoam come agente** (non modificarlo): leggi `skill/SKILL.md`.
-- **Installarlo:** `docs/setup.md`.
-- **Uso quotidiano:** `docs/usage.md`.
-- **Come è fatto dentro:** `docs/architecture.md`. Leggilo prima di modificare il codice.
+- **Using FreeRoam as an agent** (not changing it): read `skill/SKILL.md`.
+- **Installing it:** `docs/setup.md`.
+- **Everyday use:** `docs/usage.md`.
+- **How it works inside:** `docs/architecture.md`. Read it before changing the code.
 
-## Mappa
+## Map
 
 ```text
-freeroam/   hub Python: hub.py (HTTP + avvio), tools.py (schemi e handler MCP), agents.py (agenti e worker),
-            desktop.py (UIA, SendInput, cattura), overlay.py (cursori, Tk), store.py (SQLite), dashboard.html
-mcp/        mcp-server.js: ponte MCP stdio verso l'hub, che avvia l'hub se manca. Niente dipendenze npm.
-hub/plugins workflow JSON eseguiti da roam_run_plugin
-skill/      la skill per gli agenti (collegata in ~/.gemini/config/skills/freeroam con una junction)
-tests/      smoke_mcp.py (end-to-end) e fixture_form.ps1 (finestra di prova)
-data/       stato runtime, escluso da git: state.db, hub.json (porta, pid, token), hub.log
+freeroam/   Python hub: hub.py (HTTP + startup), tools.py (MCP schemas and handlers), agents.py (agents and
+            workers), desktop.py (UIA, SendInput, capture), overlay.py (cursors, Tk), store.py (SQLite), dashboard.html
+mcp/        mcp-server.js: stdio MCP bridge to the hub, starts the hub if it's missing. No npm dependencies.
+hub/plugins JSON workflows run by roam_run_plugin
+skill/      the skill for agents (linked as ~/.gemini/config/skills/freeroam with a junction)
+tests/      smoke_mcp.py (end to end) and fixture_form.ps1 (test window)
+data/       runtime state, excluded from git: state.db, hub.json (port, pid, token), hub.log
 ```
 
-## Comandi
+## Commands
 
 ```powershell
 pip install -r requirements.txt
-python -m py_compile freeroam/*.py ; node --check mcp/mcp-server.js   # verifiche sintattiche
-python -m freeroam stop          # OBBLIGATORIO dopo ogni modifica Python: l'hub in esecuzione ha il codice vecchio
-python tests/smoke_mcp.py        # test end-to-end; deve finire con "RISULTATO: TUTTO OK"
-python -m freeroam demo          # verifica visiva dei cursori
-python -m freeroam serve         # hub in primo piano, con log a terminale
+python -m py_compile freeroam/*.py ; node --check mcp/mcp-server.js   # syntax checks
+python -m freeroam stop          # REQUIRED after any Python change: the running hub has the old code
+python tests/smoke_mcp.py        # end-to-end test; must end with "RESULT: ALL OK"
+python -m freeroam demo          # visual check of the cursors
+python -m freeroam serve         # hub in the foreground, logging to the terminal
 ```
 
-`smoke_mcp.py` apre una finestra di prova e usa la tastiera reale per un momento: avvisa l'utente prima di lanciarlo.
+`smoke_mcp.py` opens a test window and uses the real keyboard for a moment: tell the user before running it.
 
-## Invarianti (non romperle)
+## Invariants (don't break them)
 
-1. **L'unica fonte degli schemi dei tool è `freeroam/tools.py` (`TOOLS`).** Il ponte li legge da `/api/tools`.
-   Non duplicarli nel JS.
-2. **L'input reale passa sempre da `desktop.INPUT_LOCK`.** Mai `SendInput` o `SetCursorPos` fuori dal lock. Dopo un
-   clic il mouse dell'utente torna dov'era.
-3. **Le operazioni UIA di un agente girano sul suo worker** (`Registry.run`). Gli oggetti COM in `Agent.cache` sono
-   validi solo su quel thread.
-4. **`roam_type` e `roam_press` non scrivono se la finestra indicata non è in primo piano.** Lo controlla
-   `_focus_and_point`. Non togliere il controllo: i tasti finirebbero in un'altra finestra.
-5. **Pausa e stop dell'utente** (`source="user"`, cioè dashboard o Ctrl+Alt+P) non si annullano via MCP
+1. **The only source of the tool schemas is `freeroam/tools.py` (`TOOLS`).** The bridge reads them from
+   `/api/tools`. Don't duplicate them in the JS.
+2. **Real input always goes through `desktop.INPUT_LOCK`.** Never call `SendInput` or `SetCursorPos` outside the lock.
+   After a click the user's mouse goes back where it was.
+3. **An agent's UIA operations run on its worker** (`Registry.run`). The COM objects in `Agent.cache` are valid only
+   on that thread.
+4. **`roam_type` and `roam_press` don't type if the given window isn't in the foreground.** `_focus_and_point`
+   checks it. Don't remove the check: the keys would land in another window.
+5. **The user's pause and stop** (`source="user"`, i.e. dashboard or Ctrl+Alt+P) can't be undone over MCP
    (`locked_by_user`).
-6. **Sicurezza HTTP:** tutte le route `/api/*` tranne `/api/health` vogliono il token, e tutte vogliono un `Host`
-   locale. L'hub ascolta solo su 127.0.0.1 con `SO_EXCLUSIVEADDRUSE`. Non aggiungere CORS, non ascoltare su 0.0.0.0.
-7. **L'overlay non deve mai prendere focus o clic** (`WS_EX_TRANSPARENT | WS_EX_NOACTIVATE`). Tk solo sul thread
-   principale.
-8. I testi per l'utente e i messaggi d'errore dei tool sono **in italiano**; commenti e identificatori in inglese.
-9. Il percorso `mcp/mcp-server.js` è registrato nella configurazione MCP degli utenti: **non spostarlo**. Anche
-   `skill/` ha una junction che punta lì.
+6. **HTTP security:** every `/api/*` route except `/api/health` needs the token, and every route needs a local `Host`.
+   The hub listens only on 127.0.0.1 with `SO_EXCLUSIVEADDRUSE`. Don't add CORS, don't listen on 0.0.0.0.
+7. **The overlay must never take focus or clicks** (`WS_EX_TRANSPARENT | WS_EX_NOACTIVATE`). Tk only on the main
+   thread.
+8. **Everything is in English:** code, comments, user-facing text, tool messages, docs and commit messages.
+9. The `mcp/mcp-server.js` path is registered in users' MCP configurations: **don't move it**. `skill/` also has a
+   junction pointing at it.
 
-## Checklist prima del commit
+## Checklist before committing
 
-- [ ] Verifiche sintattiche ok
-- [ ] `python -m freeroam stop`, poi `python tests/smoke_mcp.py` con `TUTTO OK`
-- [ ] Tool nuovi o cambiati documentati in `skill/references/tools.md` (e in `skill/SKILL.md` se cambia il flusso)
-- [ ] Comandi, file o configurazioni nuove documentati in `docs/` e `README.md`
-- [ ] Riga aggiunta in `CHANGELOG.md`
-- [ ] Nessun file di `data/` nel commit (contiene il token)
+- [ ] Syntax checks pass
+- [ ] `python -m freeroam stop`, then `python tests/smoke_mcp.py` gives `ALL OK`
+- [ ] New or changed tools documented in `skill/references/tools.md` (and in `skill/SKILL.md` if the workflow changes)
+- [ ] New commands, files or settings documented in `docs/` and `README.md`
+- [ ] A line added to `CHANGELOG.md`
+- [ ] No file from `data/` in the commit (it holds the token)

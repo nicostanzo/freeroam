@@ -75,11 +75,11 @@ def main():
         init = b.rpc("initialize", {"protocolVersion": "2024-11-05"})
         check(init["serverInfo"]["name"] == "freeroam", "initialize")
         tools = b.rpc("tools/list")["tools"]
-        check(len(tools) >= 18, f"tools/list ({len(tools)} tool)")
+        check(len(tools) >= 18, f"tools/list ({len(tools)} tools)")
 
-        a1 = b.tool("roam_join", name="Test-Rosso", color="#FF5A5A")["agent"]
-        a2 = b.tool("roam_join", name="Test-Verde", color="#3FB950")["agent"]
-        check(a1 == "Test-Rosso" and a2 == "Test-Verde", "roam_join two agents")
+        a1 = b.tool("roam_join", name="Test-Red", color="#FF5A5A")["agent"]
+        a2 = b.tool("roam_join", name="Test-Green", color="#3FB950")["agent"]
+        check(a1 == "Test-Red" and a2 == "Test-Green", "roam_join two agents")
 
         win = None
         for _ in range(40):
@@ -93,7 +93,7 @@ def main():
 
         tree = b.tool("roam_ui_tree", agent=a1, hwnd=hwnd)
         names = {(e["type"], e["name"]) for e in tree["elements"]}
-        check(("Button", "Conferma") in names, "roam_ui_tree sees the Conferma button")
+        check(("Button", "Confirm") in names, "roam_ui_tree sees the Confirm button")
 
         # Two agents in parallel: each glides across the screen at the same time.
         t0 = time.time()
@@ -108,25 +108,25 @@ def main():
         par = time.time() - t0
         check(len(done) == 2, f"parallel roam_move ({par:.2f}s for two ~0.7s glides)")
 
-        r1 = b.tool("roam_ui_action", agent=a1, hwnd=hwnd, name="Messaggio", action="set_value", value="ciao dagli agenti")
+        r1 = b.tool("roam_ui_action", agent=a1, hwnd=hwnd, name="Message", action="set_value", value="hello from the agents")
         check(r1["ok"], f"set_value via {r1['method']}")
-        r2 = b.tool("roam_ui_action", agent=a2, hwnd=hwnd, name="Conferma", action="invoke")
+        r2 = b.tool("roam_ui_action", agent=a2, hwnd=hwnd, name="Confirm", action="invoke")
         check(r2["ok"] and r2["method"].startswith("uia"), f"invoke via {r2['method']} (no real mouse)")
         time.sleep(0.3)
         tree = b.tool("roam_ui_tree", agent=a2, hwnd=hwnd, include_text=True)
         texts = [e["name"] for e in tree["elements"] if e["type"] == "Text"]
-        check(any("Ricevuto: ciao dagli agenti" in s for s in texts), f"label updated: {texts}")
+        check(any("Received: hello from the agents" in s for s in texts), f"label updated: {texts}")
 
-        b.tool("roam_ui_action", agent=a1, hwnd=hwnd, name="Messaggio", action="set_value", value="")
-        b.tool("roam_ui_action", agent=a1, hwnd=hwnd, name="Messaggio", action="focus")
-        b.tool("roam_type", agent=a1, hwnd=hwnd, text="tastiera reale")
+        b.tool("roam_ui_action", agent=a1, hwnd=hwnd, name="Message", action="set_value", value="")
+        b.tool("roam_ui_action", agent=a1, hwnd=hwnd, name="Message", action="focus")
+        b.tool("roam_type", agent=a1, hwnd=hwnd, text="real keyboard")
         tree = b.tool("roam_ui_tree", agent=a1, hwnd=hwnd)
         val = next((e.get("value") for e in tree["elements"] if e["type"] == "Edit"), None)
-        check(val == "tastiera reale", f"roam_type real keyboard -> {val!r}")
+        check(val == "real keyboard", f"roam_type real keyboard -> {val!r}")
 
         batch = b.tool("roam_batch", agent=a2, hwnd=hwnd, steps=[
-            {"op": "say", "args": {"text": "Batch: premo Conferma"}},
-            {"op": "ui_action", "args": {"hwnd": hwnd, "name": "Conferma"}},
+            {"op": "say", "args": {"text": "Batch: pressing Confirm"}},
+            {"op": "ui_action", "args": {"hwnd": hwnd, "name": "Confirm"}},
             {"op": "wait", "args": {"ms": 200}},
         ])
         check(all(s["ok"] for s in batch["results"]) and "ui_tree" in batch, "roam_batch + final ui_tree")
@@ -136,7 +136,7 @@ def main():
             b.tool("roam_move", agent=a2, x=500, y=500)
             check(False, "paused agent is blocked")
         except RuntimeError as exc:
-            check("pausa" in str(exc), "paused agent is blocked")
+            check("paused" in str(exc), "paused agent is blocked")
         b.tool("roam_control", action="resume", target=a2)
         b.tool("roam_move", agent=a2, x=600, y=600)
         check(True, "resumed agent works again")
@@ -150,14 +150,14 @@ def main():
         check(shot["content"][0]["type"] == "image", "roam_screenshot of one window")
 
         for ag in (a1, a2):
-            b.tool("roam_say", agent=ag, text="Test finito!", seconds=2)
+            b.tool("roam_say", agent=ag, text="Test done!", seconds=2)
         time.sleep(2.2)
         for ag in (a1, a2):
             b.tool("roam_control", action="remove", target=ag)
     finally:
         form.kill()
         b.p.kill()
-    print("\nRISULTATO:", "FALLITO" if check.failed else "TUTTO OK")
+    print("\nRESULT:", "FAILED" if check.failed else "ALL OK")
     return 1 if check.failed else 0
 
 

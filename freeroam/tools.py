@@ -12,10 +12,10 @@ from . import desktop
 
 PLUGINS_DIR = Path(__file__).resolve().parent.parent / "hub" / "plugins"
 
-AGENT = {"type": "string", "description": "Il TUO nome agente (da roam_join). Passalo sempre: ogni nome ha il suo cursore."}
+AGENT = {"type": "string", "description": "YOUR agent name (from roam_join). Always pass it: each name has its own cursor."}
 WIN = {
-    "hwnd": {"type": "number", "description": "Finestra (da roam_windows)"},
-    "title": {"type": "string", "description": "Sottostringa del titolo finestra"},
+    "hwnd": {"type": "number", "description": "Window (from roam_windows)"},
+    "title": {"type": "string", "description": "Substring of the window title"},
 }
 
 
@@ -25,63 +25,63 @@ def _obj(props, required=()):
 
 
 TOOLS = [
-    {"name": "roam_join", "description": "Entra in FreeRoam come agente con un cursore colorato tutto tuo sullo schermo. "
-     "Chiamalo per primo, scegliendo un nome unico (es. 'Gemini-Ricerca'), e poi passa agent=<nome> in OGNI chiamata.",
-     "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "color": {"type": "string", "description": "#RRGGBB opzionale"}}}},
-    {"name": "roam_windows", "description": "Elenca le finestre visibili (hwnd, pid, titolo, classe, rect) senza screenshot.",
+    {"name": "roam_join", "description": "Join FreeRoam as an agent with your own colored cursor on screen. "
+     "Call it first with a unique name (e.g. 'Gemini-Research'), then pass agent=<name> in EVERY call.",
+     "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "color": {"type": "string", "description": "optional #RRGGBB"}}}},
+    {"name": "roam_windows", "description": "List visible windows (hwnd, pid, title, class, rect) without a screenshot.",
      "inputSchema": _obj({})},
-    {"name": "roam_ui_tree", "description": "OSSERVAZIONE PRIMARIA: albero di accessibilità UIA compatto della finestra "
-     "(pulsanti, campi, tab, link, valori, rect) con id numerici da usare in roam_ui_action.",
+    {"name": "roam_ui_tree", "description": "PRIMARY OBSERVATION: compact UIA accessibility tree of the window "
+     "(buttons, fields, tabs, links, values, rects) with numeric ids for roam_ui_action.",
      "inputSchema": _obj({**WIN, "max_depth": {"type": "number", "default": 6}, "max_items": {"type": "number", "default": 80},
                           "include_text": {"type": "boolean", "default": False}})},
-    {"name": "roam_ui_action", "description": "Azione semantica su un controllo (per id dall'ultimo roam_ui_tree, o per nome): "
-     "invoke | click | set_value | focus | hover. invoke/set_value/focus NON usano il mouse reale, quindi più agenti "
-     "lavorano in parallelo. Il tuo cursore vola sull'elemento.",
+    {"name": "roam_ui_action", "description": "Semantic action on a control (by id from the last roam_ui_tree, or by name): "
+     "invoke | click | set_value | focus | hover. invoke/set_value/focus do NOT use the real mouse, so several agents "
+     "work in parallel. Your cursor flies to the element.",
      "inputSchema": _obj({**WIN, "id": {"type": "number"}, "name": {"type": "string"}, "control_type": {"type": "string"},
                           "action": {"type": "string", "enum": ["invoke", "click", "set_value", "focus", "hover"], "default": "invoke"},
                           "value": {"type": "string"}})},
-    {"name": "roam_move", "description": "Sposta SOLO il tuo cursore virtuale (indica qualcosa all'utente). Pixel schermo.",
+    {"name": "roam_move", "description": "Move ONLY your virtual cursor (point something out to the user). Screen pixels.",
      "inputSchema": _obj({"x": {"type": "number"}, "y": {"type": "number"}}, ["x", "y"])},
-    {"name": "roam_click", "description": "Clic REALE in pixel schermo (serializzato con gli altri agenti; il mouse "
-     "dell'utente torna dov'era). Preferisci roam_ui_action.",
+    {"name": "roam_click", "description": "REAL click in screen pixels (serialized with the other agents; the user's mouse "
+     "goes back where it was). Prefer roam_ui_action.",
      "inputSchema": _obj({"x": {"type": "number"}, "y": {"type": "number"},
                           "button": {"type": "string", "enum": ["left", "right"], "default": "left"},
                           "count": {"type": "number", "default": 1}}, ["x", "y"])},
-    {"name": "roam_type", "description": "Digita testo nella finestra indicata (la porta in primo piano) o in quella attiva. "
-     "Serializzato. Per i campi preferisci roam_ui_action set_value.",
+    {"name": "roam_type", "description": "Type text into the given window (brought to the front) or the active one. "
+     "Serialized. For fields prefer roam_ui_action set_value.",
      "inputSchema": _obj({**WIN, "text": {"type": "string"}}, ["text"])},
-    {"name": "roam_press", "description": "Premi tasti/scorciatoie (enter, esc, tab, ctrl+s, alt+f4, ctrl+shift+t) "
-     "nella finestra indicata o in quella attiva.",
+    {"name": "roam_press", "description": "Press keys/shortcuts (enter, esc, tab, ctrl+s, alt+f4, ctrl+shift+t) "
+     "in the given window or the active one.",
      "inputSchema": _obj({**WIN, "keys": {"type": "string"}}, ["keys"])},
-    {"name": "roam_scroll", "description": "Scorri (dy>0 giù, dy<0 su) sopra la finestra indicata o nel punto x,y.",
+    {"name": "roam_scroll", "description": "Scroll (dy>0 down, dy<0 up) over the given window or at point x,y.",
      "inputSchema": _obj({**WIN, "dy": {"type": "number"}, "x": {"type": "number"}, "y": {"type": "number"}}, ["dy"])},
-    {"name": "roam_open", "description": "Apri una cartella nota (downloads, documents, desktop...), un file, un URL o un'app (notepad, calc, chrome...).",
+    {"name": "roam_open", "description": "Open a known folder (downloads, documents, desktop...), a file, a URL or an app (notepad, calc, chrome...).",
      "inputSchema": _obj({"target": {"type": "string"}}, ["target"])},
-    {"name": "roam_say", "description": "Mostra un fumetto accanto al tuo cursore (spiega all'utente cosa stai facendo).",
+    {"name": "roam_say", "description": "Show a speech bubble next to your cursor (tell the user what you are doing).",
      "inputSchema": _obj({"text": {"type": "string"}, "seconds": {"type": "number", "default": 4}}, ["text"])},
-    {"name": "roam_screenshot", "description": "FALLBACK solo se UIA non basta: JPEG della finestra (o di tutto il desktop se "
-     "non indichi una finestra). Pixel schermo = rect[0] + x_img/scale, rect[1] + y_img/scale.",
+    {"name": "roam_screenshot", "description": "FALLBACK only when UIA is not enough: JPEG of the window (or the whole desktop if "
+     "no window is given). Screen pixels = rect[0] + x_img/scale, rect[1] + y_img/scale.",
      "inputSchema": _obj({**WIN})},
-    {"name": "roam_batch", "description": "Esegui più passi in UN round-trip e ricevi l'albero UIA finale. op: open, "
-     "focus_window, ui_action, move, click, type, press, scroll, wait, say (args come i tool omonimi; wait usa ms).",
+    {"name": "roam_batch", "description": "Run several steps in ONE round trip and get the final UIA tree. op: open, "
+     "focus_window, ui_action, move, click, type, press, scroll, wait, say (args as in the tools of the same name; wait uses ms).",
      "inputSchema": _obj({**WIN, "steps": {"type": "array", "items": {"type": "object", "properties": {
          "op": {"type": "string", "enum": ["open", "focus_window", "ui_action", "move", "click", "type", "press", "scroll", "wait", "say"]},
          "args": {"type": "object"}}, "required": ["op"]}},
          "return_ui_tree": {"type": "boolean", "default": True},
          "continue_on_error": {"type": "boolean", "default": False}}, ["steps"])},
-    {"name": "roam_plugins", "description": "Elenca i plugin (workflow JSON in hub/plugins) eseguibili con roam_run_plugin.",
+    {"name": "roam_plugins", "description": "List the plugins (JSON workflows in hub/plugins) that roam_run_plugin can run.",
      "inputSchema": _obj({})},
-    {"name": "roam_run_plugin", "description": "Esegui un plugin per id; 'params' sostituisce i segnaposto {{nome}} nei suoi passi.",
+    {"name": "roam_run_plugin", "description": "Run a plugin by id; 'params' fills the {{name}} placeholders in its steps.",
      "inputSchema": _obj({"id": {"type": "string"}, "params": {"type": "object"}}, ["id"])},
-    {"name": "roam_agents", "description": "GESTIONE: elenca tutti gli agenti (nome, colore, stato, posizione cursore, "
-     "azione in corso, azioni fatte, inattività) e se c'è la pausa globale.",
+    {"name": "roam_agents", "description": "MANAGEMENT: list all agents (name, color, status, cursor position, "
+     "current action, actions done, idle time) and whether the global pause is on.",
      "inputSchema": {"type": "object", "properties": {}}},
-    {"name": "roam_control", "description": "GESTIONE: pause | resume | stop | remove | rename | color su un agente "
-     "(target=nome) o su tutti (target='all'). Gli agenti fermati dall'utente si riattivano solo dalla dashboard.",
+    {"name": "roam_control", "description": "MANAGEMENT: pause | resume | stop | remove | rename | color on one agent "
+     "(target=name) or on all (target='all'). Agents stopped by the user can only be resumed from the dashboard.",
      "inputSchema": {"type": "object", "properties": {
          "action": {"type": "string", "enum": ["pause", "resume", "stop", "remove", "rename", "color"]},
          "target": {"type": "string"}, "value": {"type": "string"}}, "required": ["action", "target"]}},
-    {"name": "roam_journal", "description": "Ultime azioni registrate (tutti gli agenti o uno).",
+    {"name": "roam_journal", "description": "Latest recorded actions (all agents or one).",
      "inputSchema": {"type": "object", "properties": {"limit": {"type": "number", "default": 30}, "agent": {"type": "string"}}}},
 ]
 TOOL_NAMES = {t["name"] for t in TOOLS}
@@ -105,13 +105,13 @@ def _hwnd(args):
 
 
 def h_windows(a, hub, args):
-    a.doing = "elenca finestre"
+    a.doing = "listing windows"
     return {"windows": desktop.list_windows()}
 
 
 def h_ui_tree(a, hub, args):
     hwnd = _hwnd(args)
-    a.doing = f"legge {desktop.window_title(hwnd)[:30]}"
+    a.doing = f"reading {desktop.window_title(hwnd)[:30]}"
     a.flash(desktop.window_rect(hwnd), 0.8)
     res, controls = desktop.ui_tree(hwnd, args.get("max_depth", 6), args.get("max_items", 80), args.get("include_text", False))
     a.cache_hwnd, a.cache = hwnd, controls
@@ -124,13 +124,13 @@ def _resolve_control(a, args):
         eid = int(eid)
         wanted = args.get("hwnd") or (desktop.find_hwnd(None, args["title"]) if args.get("title") else None)
         if a.cache_hwnd is None or (wanted and int(wanted) != a.cache_hwnd):
-            raise RuntimeError("Nessun roam_ui_tree recente per questa finestra: chiamalo prima di usare gli id.")
+            raise RuntimeError("No recent roam_ui_tree for this window: call it before using ids.")
         ctrl = a.cache.get(eid)
         if ctrl is None:
-            raise RuntimeError(f"Id {eid} non presente nell'ultimo roam_ui_tree.")
+            raise RuntimeError(f"Id {eid} is not in the last roam_ui_tree.")
         return ctrl
     if not args.get("name"):
-        raise RuntimeError("Indica 'id' (da roam_ui_tree) oppure 'name'.")
+        raise RuntimeError("Give 'id' (from roam_ui_tree) or 'name'.")
     return desktop.find_control(_hwnd(args), args["name"], args.get("control_type"))
 
 
@@ -150,14 +150,14 @@ def h_ui_action(a, hub, args):
 
 
 def h_move(a, hub, args):
-    a.doing = "indica"
+    a.doing = "pointing"
     a.glide(float(args["x"]), float(args["y"]), speed=hub.registry.speed)
     return {"ok": True, "cursor": [int(args["x"]), int(args["y"])]}
 
 
 def h_click(a, hub, args):
     x, y = int(args["x"]), int(args["y"])
-    a.doing = f"clic {x},{y}"
+    a.doing = f"click {x},{y}"
     a.glide(x, y, speed=hub.registry.speed)
     desktop.click(x, y, args.get("button", "left"), args.get("count", 1))
     a.ripple(x, y)
@@ -171,8 +171,8 @@ def _focus_and_point(a, hub, args):
     if args.get("hwnd") or args.get("title"):
         res = desktop.focus_window(_hwnd(args))
         if not res["foreground"]:
-            raise RuntimeError(f"Non riesco a portare in primo piano '{res['title']}': per sicurezza non invio tasti "
-                               "(finirebbero in un'altra finestra). Usa roam_ui_action set_value.")
+            raise RuntimeError(f"Cannot bring '{res['title']}' to the front: for safety no keys are sent "
+                               "(they would land in another window). Use roam_ui_action set_value.")
     try:
         rect = desktop.control_rect(auto.GetFocusedControl())
         if rect[2] > rect[0]:
@@ -184,7 +184,7 @@ def _focus_and_point(a, hub, args):
 
 def h_type(a, hub, args):
     txt = str(args.get("text", ""))
-    a.doing = f"scrive \"{txt[:20]}\""
+    a.doing = f"typing \"{txt[:20]}\""
     with desktop.INPUT_LOCK:
         _focus_and_point(a, hub, args)
         desktop.type_text(txt)
@@ -195,7 +195,7 @@ def h_type(a, hub, args):
 
 def h_press(a, hub, args):
     keys = str(args.get("keys", "")).strip()
-    a.doing = f"preme {keys}"
+    a.doing = f"pressing {keys}"
     with desktop.INPUT_LOCK:
         _focus_and_point(a, hub, args)
         desktop.send_keys(keys)
@@ -212,7 +212,7 @@ def h_scroll(a, hub, args):
         x, y = _center(desktop.window_rect(_hwnd(args)))
     else:
         x, y = desktop.real_cursor()
-    a.doing = "scorre " + ("giù" if dy > 0 else "su")
+    a.doing = "scrolling " + ("down" if dy > 0 else "up")
     a.glide(x, y, speed=hub.registry.speed)
     desktop.scroll(dy, x, y)
     a.actions += 1
@@ -220,7 +220,7 @@ def h_scroll(a, hub, args):
 
 
 def h_open(a, hub, args):
-    a.doing = f"apre {str(args.get('target'))[:30]}"
+    a.doing = f"opening {str(args.get('target'))[:30]}"
     res = desktop.open_target(args.get("target"))
     a.actions += 1
     hub.store.log(a.name, "open", res)
@@ -236,7 +236,7 @@ def h_say(a, hub, args):
 
 def h_screenshot(a, hub, args):
     rect = desktop.window_rect(_hwnd(args)) if (args.get("hwnd") or args.get("title")) else None
-    a.doing = "guarda (screenshot)"
+    a.doing = "looking (screenshot)"
     shot = desktop.capture(rect)
     hub.store.log(a.name, "screenshot", {"rect": shot["rect"]})
     meta = {k: v for k, v in shot.items() if k not in ("data", "mimeType")}
@@ -271,7 +271,7 @@ def h_batch(a, hub, args, steps=None):
             hub.registry.check(a)  # a pause or stop takes effect between steps
             fn = BATCH_OPS.get(op)
             if not fn:
-                raise RuntimeError(f"op sconosciuta: {op}")
+                raise RuntimeError(f"unknown op: {op}")
             results.append({"step": i, "op": op, "ok": True, "result": fn(a, hub, sargs)})
         except Exception as exc:
             results.append({"step": i, "op": op, "ok": False, "error": str(exc)})
@@ -307,12 +307,12 @@ def h_plugins(a, hub, args):
 def h_run_plugin(a, hub, args):
     pid = str(args.get("id", ""))
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", pid):
-        raise RuntimeError("id plugin non valido.")
+        raise RuntimeError("invalid plugin id.")
     path = PLUGINS_DIR / f"{pid}.json"
     if not path.exists():
         matches = [p for p in PLUGINS_DIR.glob("*.json") if json.loads(p.read_text(encoding="utf-8")).get("id") == pid]
         if not matches:
-            raise RuntimeError(f"Plugin '{pid}' non trovato.")
+            raise RuntimeError(f"Plugin '{pid}' not found.")
         path = matches[0]
     plugin = json.loads(path.read_text(encoding="utf-8"))
     params = args.get("params") or {}
@@ -344,9 +344,9 @@ def call(hub, name, args, client):
         agent = reg.resolve(args.get("name"), client)
         if args.get("color"):
             reg.control("color", agent.name, args["color"])
-        reg.run(agent, lambda a: a.speak(f"Ciao, sono {a.name}", 3), gate=False)
+        reg.run(agent, lambda a: a.speak(f"Hi, I'm {a.name}", 3), gate=False)
         return text({"agent": agent.name, "color": agent.color,
-                     "note": f"Passa agent='{agent.name}' in ogni chiamata roam_*: è il tuo cursore."})
+                     "note": f"Pass agent='{agent.name}' in every roam_* call: it is your cursor."})
     if name == "roam_agents":
         return text(reg.state())
     if name == "roam_control":
@@ -355,7 +355,7 @@ def call(hub, name, args, client):
         return text(hub.store.journal(args.get("limit", 30), args.get("agent")))
     handler = AGENT_HANDLERS.get(name)
     if not handler:
-        raise RuntimeError(f"Tool sconosciuto: {name}")
+        raise RuntimeError(f"Unknown tool: {name}")
     agent = reg.resolve(args.pop("agent", None), client)
     res = reg.run(agent, handler, hub, args, gate=name not in UNGATED)
     if isinstance(res, dict) and "content" in res:

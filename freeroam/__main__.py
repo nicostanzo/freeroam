@@ -21,7 +21,7 @@ def _hub_info():
 def _request(method, path, body=None, timeout=5):
     info = _hub_info()
     if not info:
-        raise RuntimeError("FreeRoam non è in esecuzione.")
+        raise RuntimeError("FreeRoam is not running.")
     req = urllib.request.Request(
         f"http://127.0.0.1:{info['port']}{path}",
         method=method,
@@ -53,50 +53,50 @@ def _start_background():
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="freeroam", description="FreeRoam: cursori multi-agente sul desktop Windows")
+    p = argparse.ArgumentParser(prog="freeroam", description="FreeRoam: multi-agent cursors on the Windows desktop")
     sub = p.add_subparsers(dest="cmd")
-    s = sub.add_parser("serve", help="avvia l'hub in primo piano (overlay + API + dashboard)")
+    s = sub.add_parser("serve", help="run the hub in the foreground (overlay + API + dashboard)")
     s.add_argument("--port", type=int, default=DEFAULT_PORT)
-    s.add_argument("--speed", type=float, default=1.0, help="durata animazioni (0.5 = il doppio più veloce)")
+    s.add_argument("--speed", type=float, default=1.0, help="animation duration factor (0.5 = twice as fast)")
     s.add_argument("--no-overlay", action="store_true")
-    sub.add_parser("start", help="avvia l'hub in background (se non è già attivo)")
-    sub.add_parser("status", help="stato dell'hub e degli agenti")
-    sub.add_parser("stop", help="ferma l'hub")
-    d = sub.add_parser("demo", help="agenti simulati che si muovono sulle finestre reali (solo hover)")
+    sub.add_parser("start", help="start the hub in the background (unless it is running)")
+    sub.add_parser("status", help="hub and agent status")
+    sub.add_parser("stop", help="stop the hub")
+    d = sub.add_parser("demo", help="simulated agents moving over real windows (hover only)")
     d.add_argument("--agents", type=int, default=3)
     d.add_argument("--seconds", type=int, default=40)
-    sub.add_parser("dashboard", help="apri la dashboard nel browser")
+    sub.add_parser("dashboard", help="open the dashboard in the browser")
     a = p.parse_args(argv)
 
     if a.cmd == "serve":
         return serve(a.port, a.speed, overlay=not a.no_overlay)
     if a.cmd == "start":
         ok = _start_background()
-        print("FreeRoam attivo." if ok else "Avvio non riuscito: guarda data/hub.log")
+        print("FreeRoam is running." if ok else "Start failed: see data/hub.log")
         return 0 if ok else 1
     if a.cmd == "status" or a.cmd is None:
         if not _running():
-            print("FreeRoam non è in esecuzione. Avvialo con: python -m freeroam start")
+            print("FreeRoam is not running. Start it with: python -m freeroam start")
             return 1
         print(json.dumps({"health": _request("GET", "/api/health"), "state": _request("GET", "/api/state")},
                          indent=2, ensure_ascii=False))
         return 0
     if a.cmd == "stop":
         if not _running():
-            print("FreeRoam non è in esecuzione.")
+            print("FreeRoam is not running.")
             return 0
         _request("POST", "/api/shutdown", {})
-        print("FreeRoam fermato.")
+        print("FreeRoam stopped.")
         return 0
     if a.cmd == "demo":
         if not _start_background():
-            print("Impossibile avviare FreeRoam.")
+            print("Could not start FreeRoam.")
             return 1
         print(json.dumps(_request("POST", "/api/demo", {"agents": a.agents, "seconds": a.seconds})))
         return 0
     if a.cmd == "dashboard":
         if not _start_background():
-            print("Impossibile avviare FreeRoam.")
+            print("Could not start FreeRoam.")
             return 1
         webbrowser.open(f"http://127.0.0.1:{_hub_info()['port']}/")
         return 0

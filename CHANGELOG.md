@@ -1,24 +1,32 @@
 # Changelog
 
+## Unreleased
+
+- Everything translated to English: docs, skill, tool descriptions and messages, dashboard, overlay, CLI, tests.
+- Default agent names are now `Agent-1`, `Agent-2`… (they were `Agente-N`).
+- The `nota-veloce` plugin is now `quick-note`, with the Notepad window title as a `window` parameter (it depends on
+  the Windows language).
+- `open` folder aliases: English names only (`documents`, `pictures`, `music`, `videos`…).
+- `CLAUDE.local.md` is git-ignored.
+
 ## 0.2.0 (2026-12-24)
 
-Riscrittura come hub multi-agente ispirato a Pi Roam.
+Rewrite as a multi-agent hub inspired by Pi Roam.
 
-- Nuovo hub Python `freeroam/`: un worker thread per agente, overlay trasparente con un cursore colorato per
-  agente (nome, fumetti, evidenziazioni, onde di clic), dashboard live, journal SQLite.
-- 18 tool MCP `roam_*`: identità (`roam_join`), osservazione UIA, azioni semantiche, input reale serializzato,
-  batch, plugin JSON con parametri, gestione degli agenti (`roam_agents`, `roam_control`, `roam_journal`).
-- `mcp/mcp-server.js` diventa un ponte sottile verso l'hub e lo avvia da solo. Lo stesso percorso funziona con la
-  configurazione MCP esistente.
-- Sicurezza: token e controllo `Host` contro CSRF e DNS rebinding; porta esclusiva (`SO_EXCLUSIVEADDRUSE`).
-- Freno d'emergenza Ctrl+Alt+P. Pausa e stop dell'utente non si annullano via MCP.
-- Non dipende più da OpenSky: la cartella locale `vendor/opensky` è stata cancellata e i suoi riferimenti tolti da
-  `.gitignore` e dal workspace.
-- Rimossi `hub/roam_hub.py` e `mcp/uia_helper.py`, sostituiti dal pacchetto `freeroam/`.
-- Documentazione: `docs/setup.md`, `docs/usage.md`, `docs/architecture.md`, `AGENTS.md`,
-  `skill/references/tools.md`.
-- Test end-to-end `tests/smoke_mcp.py`.
+- New Python hub `freeroam/`: one worker thread per agent, a transparent overlay with one colored cursor per agent
+  (name, speech bubbles, highlights, click ripples), a live dashboard, a SQLite journal.
+- 18 MCP tools `roam_*`: identity (`roam_join`), UIA observation, semantic actions, serialized real input, batches,
+  JSON plugins with parameters, agent management (`roam_agents`, `roam_control`, `roam_journal`).
+- `mcp/mcp-server.js` becomes a thin bridge to the hub and starts it automatically. The same path works with the
+  existing MCP configuration.
+- Security: token and `Host` check against CSRF and DNS rebinding; exclusive port (`SO_EXCLUSIVEADDRUSE`).
+- Emergency brake Ctrl+Alt+P. The user's pause and stop can't be undone over MCP.
+- No longer depends on OpenSky: the local `vendor/opensky` folder was deleted and its references removed from
+  `.gitignore` and the workspace.
+- Removed `hub/roam_hub.py` and `mcp/uia_helper.py`, replaced by the `freeroam/` package.
+- Documentation: `docs/setup.md`, `docs/usage.md`, `docs/architecture.md`, `AGENTS.md`, `skill/references/tools.md`.
+- End-to-end test `tests/smoke_mcp.py`.
 
 ## 0.1.0
 
-Server MCP `opensky_*` con helper UIA e una dashboard dimostrativa.
+`opensky_*` MCP server with a UIA helper and a demo dashboard.

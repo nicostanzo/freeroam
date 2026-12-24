@@ -7,60 +7,59 @@ description: >-
   through the UIA accessibility tree, actions are semantic, screenshots are a fallback. No external API keys.
 ---
 
-# FreeRoam: lavorare sul desktop Windows
+# FreeRoam: working on the Windows desktop
 
-FreeRoam è un hub locale. Ogni agente ha un cursore colorato tutto suo sullo schermo, e l'utente vede in tempo reale
-cosa fa ciascun agente. I tool sono quelli del server MCP `freeroam` e iniziano tutti con `roam_`.
-Riferimento completo dei tool, con esempi: [references/tools.md](references/tools.md).
+FreeRoam is a local hub. Every agent has its own colored cursor on screen, and the user watches what each agent
+does in real time. The tools come from the `freeroam` MCP server and all start with `roam_`.
+Full tool reference with examples: [references/tools.md](references/tools.md).
 
-## Procedura
+## Procedure
 
-1. **Prima CLI / API / file.** Se il compito si risolve con un comando, un'API o la modifica di un file, fai così
-   e non usare la GUI.
-2. **Entra come agente.** `roam_join` con un nome unico e descrittivo (es. `Gemini-Mail`, `Worker-Report`). Poi passa
-   `agent="<nome>"` in **ogni** chiamata `roam_*`. Agenti diversi usano nomi diversi, altrimenti condividono lo
-   stesso cursore. Se lavori in uno swarm, usa il nome del tuo worker.
-3. **Osserva senza pixel.** `roam_windows` dà finestre, hwnd e titoli. `roam_ui_tree` con `hwnd` o `title` dà i
-   controlli con `id`, `type`, `name`, `value` e `rect`. Gli `id` valgono fino al prossimo `roam_ui_tree`.
-4. **Agisci in modo semantico.** Usa `roam_ui_action` con `id` o `name`:
-   - `invoke` per pulsanti, link e voci di menu;
-   - `set_value` per i campi di testo;
-   - `focus` per spostare il focus;
-   - `hover` solo per indicare un elemento.
+1. **CLI / API / files first.** If the task can be done with a command, an API or a file edit, do that instead of
+   using the GUI.
+2. **Join as an agent.** Call `roam_join` with a unique, descriptive name (e.g. `Gemini-Mail`, `Worker-Report`).
+   Then pass `agent="<name>"` in **every** `roam_*` call. Different agents use different names; otherwise they share
+   one cursor. In a swarm, use your worker name.
+3. **Observe without pixels.** `roam_windows` gives windows, hwnds and titles. `roam_ui_tree` with `hwnd` or `title`
+   gives the controls with `id`, `type`, `name`, `value` and `rect`. The `id`s are valid until your next
+   `roam_ui_tree`.
+4. **Act semantically.** Use `roam_ui_action` with `id` or `name`:
+   - `invoke` for buttons, links and menu items;
+   - `set_value` for text fields;
+   - `focus` to move the focus;
+   - `hover` only to point at an element.
 
-   `invoke`, `set_value` e `focus` non usano il mouse reale, quindi più agenti lavorano in parallelo.
-5. **Input reale solo se serve.** `roam_click`, `roam_type`, `roam_press` e `roam_scroll` usano mouse e tastiera
-   veri, uno alla volta tra tutti gli agenti. A `roam_type` e `roam_press` passa sempre `hwnd` o `title`: se la
-   finestra non va in primo piano, il tool si rifiuta di scrivere.
-6. **Raggruppa.** Metti più passi in un solo `roam_batch` (op: `open`, `focus_window`, `ui_action`, `move`, `click`,
-   `type`, `press`, `scroll`, `wait`, `say`). Il batch restituisce l'albero UIA finale.
-7. **Verifica.** Dopo ogni azione importante rileggi con `roam_ui_tree` (`include_text: true` per le etichette) e
-   controlla che il valore o lo stato atteso ci sia davvero.
-8. **Comunica.** `roam_say` mostra un fumetto accanto al tuo cursore: di' all'utente cosa stai per fare.
-9. **Screenshot come ultima risorsa.** Usa `roam_screenshot` con `hwnd` o `title` solo quando UIA non espone il
-   contenuto (canvas, giochi, pagine disegnate a mano). Per convertire le coordinate dell'immagine in pixel dello
-   schermo: `x = rect[0] + x_img / scale`, `y = rect[1] + y_img / scale`.
+   `invoke`, `set_value` and `focus` don't use the real mouse, so several agents work in parallel.
+5. **Real input only when needed.** `roam_click`, `roam_type`, `roam_press` and `roam_scroll` use the real mouse and
+   keyboard, one agent at a time. Always pass `hwnd` or `title` to `roam_type` and `roam_press`: if the window doesn't
+   come to the front, the tool refuses to type.
+6. **Group steps.** Put several steps in one `roam_batch` (ops: `open`, `focus_window`, `ui_action`, `move`, `click`,
+   `type`, `press`, `scroll`, `wait`, `say`). The batch returns the final UIA tree.
+7. **Verify.** After every important action, read again with `roam_ui_tree` (`include_text: true` for labels) and
+   check that the expected value or state is really there.
+8. **Communicate.** `roam_say` shows a speech bubble next to your cursor: tell the user what you are about to do.
+9. **Screenshots as a last resort.** Use `roam_screenshot` with `hwnd` or `title` only when UIA doesn't expose the
+   content (canvas, games, custom-drawn pages). To convert image coordinates to screen pixels:
+   `x = rect[0] + x_img / scale`, `y = rect[1] + y_img / scale`.
 
-## Regole di sicurezza
+## Safety rules
 
-- Se un tool risponde che sei **in pausa** o **fermato**, smetti di agire sul desktop e avvisa l'utente. Non provare
-  a riattivarti con `roam_control`: un agente fermato dall'utente (dashboard o **Ctrl+Alt+P**) può riattivarlo solo
-  l'utente.
-- Non chiudere finestre, cancellare dati, inviare messaggi o fare acquisti senza una richiesta esplicita
-  dell'utente.
-- Non interferire con il cursore di un altro agente: lavora sulle tue finestre.
+- If a tool says you are **paused** or **stopped**, stop acting on the desktop and tell the user. Don't try to
+  resume yourself with `roam_control`: an agent stopped by the user (dashboard or **Ctrl+Alt+P**) can only be resumed
+  by the user.
+- Don't close windows, delete data, send messages or buy anything unless the user explicitly asked for it.
+- Don't interfere with another agent's cursor: work on your own windows.
 
-## Gestione (quando l'utente lo chiede)
+## Management (when the user asks)
 
-- `roam_agents`: chi c'è, cosa sta facendo, se è attivo o in pausa.
-- `roam_control`: `pause`, `resume`, `stop`, `remove`, `rename`, `color` su un agente oppure su `target: "all"`.
-- `roam_journal`: lo storico delle azioni.
-- `roam_plugins` e `roam_run_plugin`: workflow JSON salvati in `hub/plugins`.
+- `roam_agents`: who is there, what they are doing, active or paused.
+- `roam_control`: `pause`, `resume`, `stop`, `remove`, `rename`, `color` on one agent or on `target: "all"`.
+- `roam_journal`: the action history.
+- `roam_plugins` and `roam_run_plugin`: JSON workflows saved in `hub/plugins`.
 
-## Se qualcosa non va
+## If something goes wrong
 
-- Nessun tool `roam_*` disponibile: il server MCP non è configurato o non è partito (vedi `docs/setup.md` del
-  progetto).
-- Errore di connessione all'hub: l'utente esegue `python -m freeroam status`. Il log è in `data/hub.log`.
-- "Elemento non trovato": rileggi l'albero (gli `id` scadono). Prova `name` con una parte del testo, oppure aumenta
-  `max_depth` o `max_items`.
+- No `roam_*` tools available: the MCP server is not configured or didn't start (see the project's `docs/setup.md`).
+- Can't reach the hub: the user runs `python -m freeroam status`. The log is in `data/hub.log`.
+- "Element not found": read the tree again (ids expire). Try `name` with part of the text, or raise `max_depth` or
+  `max_items`.

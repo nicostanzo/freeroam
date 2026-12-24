@@ -1,173 +1,175 @@
-# Architettura (per chi sviluppa)
+# Architecture (for developers)
 
-## Il quadro
+## The big picture
 
 ```text
-Client AI (Antigravity, Claude Code, ...)            Browser (dashboard)
-   │ MCP stdio, JSON-RPC a righe                        │ HTTP + token iniettato nella pagina
+AI client (Antigravity, Claude Code, ...)            Browser (dashboard)
+   │ MCP stdio, line-delimited JSON-RPC                 │ HTTP + token injected into the page
    ▼                                                    │
-mcp/mcp-server.js  (Node, uno per connessione MCP)      │
+mcp/mcp-server.js  (Node, one per MCP connection)       │
    │ GET /api/tools, POST /api/call {tool, args, client}│
    ▼                                                    ▼
-freeroam/hub.py  ExclusiveHTTPServer su 127.0.0.1:3857, un thread per richiesta
+freeroam/hub.py  ExclusiveHTTPServer on 127.0.0.1:3857, one thread per request
    │
-   ├─ tools.call()            dispatch: tool di gestione subito; tool d'azione sul worker dell'agente
-   ├─ agents.Registry         agenti, nomi di default per client, pausa globale, controllo
-   │    └─ Agent              cursore virtuale (animazione), fumetti, evidenziazioni,
-   │                          ThreadPoolExecutor(1) = il worker dell'agente (con UIA inizializzato)
-   ├─ desktop                 finestre (win32gui), UIA (uiautomation), SendInput, cattura (mss)
-   │    └─ INPUT_LOCK         RLock globale: un solo mouse e una sola tastiera reali
-   ├─ overlay.Overlay         Tk sul thread principale, ~60 fps quando qualcosa si muove
-   ├─ store.Store             SQLite WAL: agenti e journal
-   └─ hotkey_loop             thread con RegisterHotKey(Ctrl+Alt+P) e GetMessage
+   ├─ tools.call()            dispatch: management tools right away; action tools on the agent's worker
+   ├─ agents.Registry         agents, default names per client, global pause, control
+   │    └─ Agent              virtual cursor (animation), speech bubbles, highlights,
+   │                          ThreadPoolExecutor(1) = the agent's worker (with UIA initialized)
+   ├─ desktop                 windows (win32gui), UIA (uiautomation), SendInput, capture (mss)
+   │    └─ INPUT_LOCK         global RLock: one real mouse and one real keyboard
+   ├─ overlay.Overlay         Tk on the main thread, ~60 fps while something moves
+   ├─ store.Store             SQLite WAL: agents and journal
+   └─ hotkey_loop             thread with RegisterHotKey(Ctrl+Alt+P) and GetMessage
 ```
 
-## Le scelte, e perché
+## The choices, and why
 
-| Scelta | Perché |
+| Choice | Why |
 | --- | --- |
-| Un **hub** unico per utente, separato dai client | più client e più conversazioni condividono gli stessi agenti, cursori e lock dell'input; l'hub sopravvive al riavvio del client (come "una Pi per persona" in Pi Roam) |
-| **Ponte Node** sottile, logica in Python | il percorso `mcp/mcp-server.js` era già configurato in Antigravity; UIA e pywin32 sono maturi in Python; il ponte non ha dipendenze npm |
-| **Un worker thread per agente** | come "un worker per sessione" di Pi Roam: le chiamate di uno stesso agente vanno in ordine, agenti diversi vanno in parallelo. Gli oggetti COM di UIA (gli `id` di `roam_ui_tree`) restano validi perché sono usati sempre dallo stesso thread |
-| **Cursori virtuali** disegnati da un overlay | il mouse vero è uno solo; i cursori virtuali permettono di vedere N agenti e di non rubare il puntatore all'utente |
-| **INPUT_LOCK** solo per l'input reale | le azioni UIA non ne hanno bisogno; serializzare solo clic e tasti permette il massimo parallelismo senza tasti mischiati |
-| Il mouse dell'utente **torna dov'era** dopo un clic | l'utente può continuare a lavorare mentre gli agenti cliccano |
-| **Token + controllo Host** | `127.0.0.1` da solo non basta: una pagina web potrebbe fare POST verso localhost (CSRF) o usare il DNS rebinding |
-| **SO_EXCLUSIVEADDRUSE** | su Windows `SO_REUSEADDR` permette a un secondo processo di aprire la stessa porta e rubare le richieste (è successo durante lo sviluppo) |
-| Il **focus** si prende con un movimento nullo del mouse, non con Alt | il classico trucco del tasto Alt manda le finestre in modalità menu e il primo tasto digitato va perso |
+| One **hub** per user, separate from the clients | several clients and conversations share the same agents, cursors and input lock; the hub survives a client restart (like "one Pi per person" in Pi Roam) |
+| A thin **Node bridge**, logic in Python | the `mcp/mcp-server.js` path was already configured in Antigravity; UIA and pywin32 are mature in Python; the bridge has no npm dependencies |
+| **One worker thread per agent** | like Pi Roam's "one worker per session": one agent's calls run in order, different agents run in parallel. UIA COM objects (the `id`s from `roam_ui_tree`) stay valid because the same thread always uses them |
+| **Virtual cursors** drawn by an overlay | there's only one real mouse; virtual cursors let you see N agents without stealing the user's pointer |
+| **INPUT_LOCK** for real input only | UIA actions don't need it; serializing only clicks and keys gives the most parallelism without mixed-up keystrokes |
+| The user's mouse **goes back where it was** after a click | the user can keep working while agents click |
+| **Token + Host check** | `127.0.0.1` alone isn't enough: a web page could POST to localhost (CSRF) or use DNS rebinding |
+| **SO_EXCLUSIVEADDRUSE** | on Windows `SO_REUSEADDR` lets a second process open the same port and steal requests (this happened during development) |
+| **Focus** is taken with a zero mouse move, not with Alt | the classic Alt-key trick puts windows in menu mode and the first typed key is lost |
 
-## Il viaggio di una chiamata
+## The journey of one call
 
-Esempio: `roam_ui_action {agent: "A", name: "Salva"}`.
+Example: `roam_ui_action {agent: "A", name: "Save"}`.
 
-1. Il client scrive `tools/call` su stdin del ponte.
-2. Il ponte legge `data/hub.json` (porta e token). Se l'hub non risponde lo avvia con `pythonw -m freeroam serve` e
-   aspetta fino a 15 secondi. Poi fa `POST /api/call` con `client: "mcp-<pid>"`.
-3. `hub.Handler.do_POST` controlla Host e token, poi chiama `tools.call(hub, name, args, client)`.
-4. `Registry.resolve("A", client)` trova o crea l'agente A, con colore e posizione iniziale.
-5. `Registry.run(A, h_ui_action, ...)` controlla pausa e stop (`check`), poi mette il lavoro nella coda del worker di
-   A e aspetta il risultato, al massimo 120 secondi.
-6. Sul worker di A, `h_ui_action` esegue in ordine:
-   - `find_control` cerca il controllo;
-   - `A.flash(rect)` lo evidenzia;
-   - `A.glide(centro)` anima il cursore e aspetta che arrivi;
-   - `act_on_control` esegue l'azione con InvokePattern;
-   - `A.ripple()` disegna l'onda del clic;
-   - `store.log` scrive nel journal.
-7. Intanto il thread Tk (`Overlay._tick`) chiama `Registry.render_state()` a ogni frame e ridisegna i cursori.
-8. Il risultato torna come `{content: [{type: "text", text: JSON}]}`; gli errori come `isError: true`.
+1. The client writes `tools/call` to the bridge's stdin.
+2. The bridge reads `data/hub.json` (port and token). If the hub doesn't answer, it starts it with
+   `pythonw -m freeroam serve` and waits up to 15 seconds. Then it sends `POST /api/call` with `client: "mcp-<pid>"`.
+3. `hub.Handler.do_POST` checks Host and token, then calls `tools.call(hub, name, args, client)`.
+4. `Registry.resolve("A", client)` finds or creates agent A, with a color and a starting position.
+5. `Registry.run(A, h_ui_action, ...)` checks pause and stop (`check`), then queues the work on A's worker and waits
+   for the result, at most 120 seconds.
+6. On A's worker, `h_ui_action` runs in order:
+   - `find_control` looks for the control;
+   - `A.flash(rect)` highlights it;
+   - `A.glide(center)` animates the cursor and waits until it arrives;
+   - `act_on_control` performs the action with InvokePattern;
+   - `A.ripple()` draws the click ripple;
+   - `store.log` writes to the journal.
+7. Meanwhile the Tk thread (`Overlay._tick`) calls `Registry.render_state()` every frame and redraws the cursors.
+8. The result comes back as `{content: [{type: "text", text: JSON}]}`; errors as `isError: true`.
 
-## I file
+## The files
 
-| File | Contenuto |
+| File | Contents |
 | --- | --- |
 | `freeroam/__main__.py` | CLI: `serve`, `start`, `status`, `stop`, `demo`, `dashboard` |
-| `freeroam/hub.py` | `Hub`, server HTTP (le route sono sotto), `run_demo`, `hotkey_loop`, `serve()` (avvio, porta, overlay) |
-| `freeroam/tools.py` | `TOOLS` (gli schemi MCP: unica fonte di verità, il ponte li legge da `/api/tools`), handler `h_*`, `call()` |
-| `freeroam/agents.py` | `Agent` (cursore, animazione con easing, fumetti, worker), `Registry` (identità, pausa e stop, `control`, `state`) |
-| `freeroam/desktop.py` | primitive Windows: finestre, UIA (`ui_tree`, `find_control`, `act_on_control`), `SendInput` (click, scroll, type, keys), `open_target`, `capture` |
-| `freeroam/overlay.py` | finestra Tk trasparente (colore chiave `#010203`, stili WS_EX_TRANSPARENT, LAYERED, TOOLWINDOW, NOACTIVATE, TOPMOST), sprite per agente |
-| `freeroam/store.py` | SQLite: tabelle `agents` e `journal` |
-| `freeroam/dashboard.html` | dashboard vanilla JS; `__TOKEN__` viene sostituito dall'hub quando serve la pagina |
-| `mcp/mcp-server.js` | ponte MCP stdio verso HTTP, con avvio automatico dell'hub |
-| `hub/plugins/*.json` | workflow dichiarativi |
-| `skill/` | la skill per gli agenti: `SKILL.md` e `references/tools.md` |
-| `tests/` | `smoke_mcp.py` (end-to-end attraverso il ponte), `fixture_form.ps1` (finestra WinForms di prova) |
+| `freeroam/hub.py` | `Hub`, the HTTP server (routes below), `run_demo`, `hotkey_loop`, `serve()` (startup, port, overlay) |
+| `freeroam/tools.py` | `TOOLS` (the MCP schemas: the single source of truth, the bridge reads them from `/api/tools`), the `h_*` handlers, `call()` |
+| `freeroam/agents.py` | `Agent` (cursor, eased animation, speech bubbles, worker), `Registry` (identity, pause and stop, `control`, `state`) |
+| `freeroam/desktop.py` | Windows primitives: windows, UIA (`ui_tree`, `find_control`, `act_on_control`), `SendInput` (click, scroll, type, keys), `open_target`, `capture` |
+| `freeroam/overlay.py` | transparent Tk window (color key `#010203`, WS_EX_TRANSPARENT, LAYERED, TOOLWINDOW, NOACTIVATE, TOPMOST styles), one sprite per agent |
+| `freeroam/store.py` | SQLite: `agents` and `journal` tables |
+| `freeroam/dashboard.html` | vanilla JS dashboard; the hub replaces `__TOKEN__` when it serves the page |
+| `mcp/mcp-server.js` | stdio MCP to HTTP bridge, with automatic hub startup |
+| `hub/plugins/*.json` | declarative workflows |
+| `skill/` | the skill for agents: `SKILL.md` and `references/tools.md` |
+| `tests/` | `smoke_mcp.py` (end to end through the bridge), `fixture_form.ps1` (WinForms test window) |
 
-## API HTTP dell'hub
+## The hub's HTTP API
 
-Tutte le route sotto `/api/` tranne `health` vogliono l'header `X-FreeRoam-Token`. Tutte vogliono `Host:
-127.0.0.1:<porta>` oppure `localhost:<porta>`.
+All routes under `/api/` except `health` need the `X-FreeRoam-Token` header. All routes need `Host:
+127.0.0.1:<port>` or `localhost:<port>`.
 
-| Metodo e route | Corpo o query | Risposta |
+| Method and route | Body or query | Response |
 | --- | --- | --- |
 | `GET /api/health` | — | `{ok, version, pid, port, uptime_s}` |
 | `GET /` | — | dashboard HTML |
-| `GET /api/tools` | — | `{tools: [...]}` (schemi MCP) |
-| `POST /api/call` | `{tool, args, client}` | risultato MCP `{content, isError?}` |
+| `GET /api/tools` | — | `{tools: [...]}` (MCP schemas) |
+| `POST /api/call` | `{tool, args, client}` | MCP result `{content, isError?}` |
 | `GET /api/state` | — | `{global_pause, screen, agents}` |
 | `GET /api/windows` | — | `{windows}` |
 | `GET /api/journal` | `?limit=&agent=` | `[ {id, ts, agent, kind, detail} ]` |
 | `GET /api/plugins` | — | `{plugins}` |
-| `POST /api/control` | `{action, target, value}` | stato; **source = user**, cioè con i poteri dell'utente |
+| `POST /api/control` | `{action, target, value}` | state; **source = user**, i.e. with the user's powers |
 | `POST /api/demo` | `{agents, seconds}` | `{ok}` |
 | `POST /api/shutdown` | `{}` | `{ok}` |
 
-## Lo stato e le regole di pausa
+## State and the pause rules
 
-- `Agent.status` vale `active`, `paused` o `stopped`.
-- `Agent.locked_by_user` è vero quando la pausa o lo stop vengono dalla dashboard o dalla hotkey. In quel caso
-  `roam_control resume` via MCP viene rifiutato.
-- `Registry.global_pause` si attiva solo dalla dashboard o dalla hotkey e blocca tutti.
-- Al riavvio dell'hub le pause vengono tolte, gli stop restano.
-- `Registry.check()` gira prima di ogni tool d'azione e tra un passo e l'altro di `roam_batch`. I tool in `UNGATED`
-  (`roam_windows`, `roam_plugins`, `roam_say`) funzionano anche in pausa.
-- Un cursore sparisce dopo 15 minuti senza chiamate (`HIDE_AFTER_IDLE`) e ricompare alla chiamata successiva.
+- `Agent.status` is `active`, `paused` or `stopped`.
+- `Agent.locked_by_user` is true when the pause or stop came from the dashboard or the hotkey. Then
+  `roam_control resume` over MCP is refused.
+- `Registry.global_pause` is only set from the dashboard or the hotkey, and blocks everyone.
+- When the hub restarts, pauses are cleared and stops are kept.
+- `Registry.check()` runs before every action tool and between the steps of `roam_batch`. The tools in `UNGATED`
+  (`roam_windows`, `roam_plugins`, `roam_say`) also work while paused.
+- A cursor disappears after 15 minutes without calls (`HIDE_AFTER_IDLE`) and comes back on the next call.
+- An agent that never called `roam_join` gets a default name per MCP client: `Agent-1`, `Agent-2`…
 
-Schema SQLite (`store.py`):
+SQLite schema (`store.py`):
 
 ```sql
 agents(name PK, color, status, created_at, last_seen, actions, x, y)
-journal(id PK AUTOINCREMENT, ts, agent, kind, detail JSON)   -- tenute le ultime 5000 righe
+journal(id PK AUTOINCREMENT, ts, agent, kind, detail JSON)   -- the latest 5000 rows are kept
 ```
 
-## Come aggiungere un tool
+## How to add a tool
 
-1. In `freeroam/tools.py` aggiungi lo schema in `TOOLS`. Usa `_obj({...}, required)`, così il parametro `agent` c'è
-   in automatico.
-2. Scrivi l'handler `def h_nome(a, hub, args)`:
-   - imposta `a.doing = "..."` (il testo che compare accanto al cursore);
-   - prima di agire muovi il cursore con `a.glide(x, y, speed=hub.registry.speed)`;
-   - usa `desktop.INPUT_LOCK` se tocchi mouse o tastiera reali;
-   - incrementa `a.actions` e scrivi nel journal con `hub.store.log(a.name, "kind", {...})`;
-   - restituisci un dict (diventa JSON) oppure `{"content": [...]}` per immagini.
-3. Registralo in `AGENT_HANDLERS`. Se deve funzionare anche in pausa, aggiungilo a `UNGATED`. Se serve nei batch,
-   aggiungilo a `BATCH_OPS`.
-4. Documentalo in `skill/references/tools.md` (e in `skill/SKILL.md` se cambia il modo di lavorare).
-5. Aggiungi un controllo in `tests/smoke_mcp.py` e lancia il test.
-6. Riavvia l'hub (`python -m freeroam stop`) e ricarica i server MCP nel client: lo schema dei tool viene letto
-   all'avvio della connessione.
+1. In `freeroam/tools.py`, add the schema to `TOOLS`. Use `_obj({...}, required)` so the `agent` parameter is added
+   automatically.
+2. Write the handler `def h_name(a, hub, args)`:
+   - set `a.doing = "..."` (the text shown next to the cursor);
+   - before acting, move the cursor with `a.glide(x, y, speed=hub.registry.speed)`;
+   - use `desktop.INPUT_LOCK` if you touch the real mouse or keyboard;
+   - increment `a.actions` and write to the journal with `hub.store.log(a.name, "kind", {...})`;
+   - return a dict (it becomes JSON) or `{"content": [...]}` for images.
+3. Register it in `AGENT_HANDLERS`. If it must work while paused, add it to `UNGATED`. If it's needed in batches, add
+   it to `BATCH_OPS`.
+4. Document it in `skill/references/tools.md` (and in `skill/SKILL.md` if it changes how agents work).
+5. Add a check to `tests/smoke_mcp.py` and run the test.
+6. Restart the hub (`python -m freeroam stop`) and reload the MCP servers in the client: the tool schemas are read
+   when the connection starts.
 
-## Test
+## Tests
 
-- `python tests/smoke_mcp.py`: end-to-end reale (ponte, hub, UIA, input) su una finestra WinForms di prova. Avvia
-  l'hub se serve. **Usa l'hub già in esecuzione**: se hai cambiato codice Python, prima `python -m freeroam stop`.
-- `python -m freeroam demo`: verifica visiva dell'overlay.
-- `python -m py_compile freeroam/*.py` e `node --check mcp/mcp-server.js`: verifiche sintattiche rapide.
+- `python tests/smoke_mcp.py`: real end-to-end test (bridge, hub, UIA, input) on a WinForms test window. It starts
+  the hub if needed. **It uses the hub that is already running**: if you changed Python code, run
+  `python -m freeroam stop` first.
+- `python -m freeroam demo`: visual check of the overlay.
+- `python -m py_compile freeroam/*.py` and `node --check mcp/mcp-server.js`: quick syntax checks.
 
-## Rapporto con Pi Roam
+## Relation to Pi Roam
 
-[Pi Roam](https://pi.dev/roam) (MIT, `github.com/earendil-works/pi`, `apps/roam`) è un "sistema operativo per agenti".
-È un server per persona con workspace, sessioni, ruoli, inviti, interfaccia web, plugin a tre facce
-(server/worker/web) ricaricati a caldo, e circa 360.000 righe costruite su Chord e Durable.
-**Non controlla il desktop**: i cursori multipli esistono solo nella sua lavagna condivisa. FreeRoam ne prende le idee
-e le applica al desktop Windows:
+[Pi Roam](https://pi.dev/roam) (MIT, `github.com/earendil-works/pi`, `apps/roam`) is an "operating system for
+agents". It's a server per person with workspaces, sessions, roles, invites, a web UI, three-faceted plugins
+(server/worker/web) hot-reloaded live, and about 360,000 lines built on Chord and Durable.
+**It doesn't control the desktop**: multiple cursors only exist in its shared canvas. FreeRoam takes its ideas and
+applies them to the Windows desktop:
 
 | Pi Roam | FreeRoam |
 | --- | --- |
-| una Pi (server) per persona, su 127.0.0.1 | un hub per utente, su 127.0.0.1 |
-| un worker (processo) per sessione | un worker (thread) per agente |
-| store durevole (SQLite) | `data/state.db` (SQLite WAL) |
-| presenza e cursori live (canvas) | cursori degli agenti sul desktop vero |
-| plugin con apply a caldo | plugin JSON riletti a ogni chiamata |
-| token di sign-in e admission sull'Host | token in `hub.json` e controllo Host |
-| supervisor che riavvia il server | il ponte riavvia l'hub se non risponde |
+| one Pi (server) per person, on 127.0.0.1 | one hub per user, on 127.0.0.1 |
+| one worker (process) per session | one worker (thread) per agent |
+| durable store (SQLite) | `data/state.db` (SQLite WAL) |
+| live presence and cursors (canvas) | the agents' cursors on the real desktop |
+| plugins with live apply | JSON plugins read again on every call |
+| sign-in tokens and Host admission | token in `hub.json` and Host check |
+| a supervisor that restarts the server | the bridge restarts the hub if it doesn't answer |
 
-## Limiti noti e prossimi passi
+## Known limits and next steps
 
-**Limiti:**
+**Limits:**
 
-- È testato su un solo monitor a 96 DPI. Il multi-monitor è previsto dal codice (desktop virtuale) ma non verificato.
-- UIA vede poco dentro i contenuti web di Chrome ed Edge e nelle app Electron: lì serve `roam_screenshot` di una
-  singola finestra.
-- L'overlay Tk non ha antialiasing.
-- Non so se Antigravity usa un processo MCP per conversazione o uno solo condiviso. Per questo l'identità passa dal
-  parametro `agent` e non dal processo.
+- Tested on a single monitor at 96 DPI. Multi-monitor is handled in the code (virtual desktop) but not verified.
+- UIA sees little inside the web content of Chrome and Edge and inside Electron apps: there you need
+  `roam_screenshot` of a single window.
+- The Tk overlay has no antialiasing.
+- It's unknown whether Antigravity uses one MCP process per conversation or a shared one. That's why identity comes
+  from the `agent` parameter and not from the process.
 
-**Idee per dopo:**
+**Ideas for later:**
 
-- un'icona nell'area di notifica (tray);
-- registrare e riprodurre le sessioni;
-- un'opzione per escludere l'overlay dagli screenshot (`SetWindowDisplayAffinity`);
-- leggere il contenuto web tramite CDP;
-- plugin Python con ricaricamento a caldo, come le "facce" di Pi Roam.
+- a system tray icon;
+- recording and replaying sessions;
+- an option to exclude the overlay from screenshots (`SetWindowDisplayAffinity`);
+- reading web content through CDP;
+- Python plugins with hot reload, like Pi Roam's facets.

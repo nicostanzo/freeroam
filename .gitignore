@@ -1,3 +1,6 @@
+# Personal, local-only Claude Code instructions
+CLAUDE.local.md
+
 # Runtime state: agents, journal, hub token, logs
 data/
 hub/state.json

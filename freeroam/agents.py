@@ -125,7 +125,7 @@ class Registry:
             if a.status == "paused":
                 a.status = "active"  # a restart clears pauses, keeps stops
             self.agents[a.name] = a
-            if a.name.startswith("Agente-"):
+            if a.name.startswith("Agent-"):
                 try:
                     self._counter = max(self._counter, int(a.name.split("-", 1)[1]))
                 except ValueError:
@@ -142,7 +142,7 @@ class Registry:
     def get_or_create(self, name):
         name = str(name).strip()[:40]
         if not name:
-            raise RuntimeError("Nome agente vuoto.")
+            raise RuntimeError("Empty agent name.")
         with self.lock:
             a = self.agents.get(name)
             if a:
@@ -169,9 +169,9 @@ class Registry:
             if existing and existing in self.agents:
                 return self.agents[existing]
             self._counter += 1
-            while f"Agente-{self._counter}" in self.agents:
+            while f"Agent-{self._counter}" in self.agents:
                 self._counter += 1
-            new_name = f"Agente-{self._counter}"
+            new_name = f"Agent-{self._counter}"
             self.client_default[client] = new_name
         agent, _ = self.get_or_create(new_name)
         return agent
@@ -184,12 +184,12 @@ class Registry:
     # ---- running work on an agent's worker
     def check(self, a):
         if self.global_pause:
-            raise AgentBlocked("Tutti gli agenti sono in pausa (pausa globale dell'utente: Ctrl+Alt+P o dashboard). "
-                               "Aspetta che l'utente riprenda.")
+            raise AgentBlocked("All agents are paused (the user's global pause: Ctrl+Alt+P or the dashboard). "
+                               "Wait for the user to resume.")
         if a.status == "paused":
-            raise AgentBlocked(f"L'agente {a.name} è in pausa. Aspetta che venga ripreso.")
+            raise AgentBlocked(f"Agent {a.name} is paused. Wait until it is resumed.")
         if a.status == "stopped":
-            raise AgentBlocked(f"L'agente {a.name} è stato fermato. Non eseguire altre azioni desktop.")
+            raise AgentBlocked(f"Agent {a.name} was stopped. Do not perform any more desktop actions.")
 
     def run(self, a, fn, *args, gate=True, **kwargs):
         if gate:
@@ -230,16 +230,16 @@ class Registry:
                         a.status = "stopped"
                         a.locked_by_user = a.locked_by_user or source == "user"
                 else:
-                    raise RuntimeError(f"Azione '{action}' non valida per tutti gli agenti.")
+                    raise RuntimeError(f"Action '{action}' is not valid for all agents.")
                 targets = list(self.agents.values())
             else:
                 a = self.agents.get(target)
                 if not a:
-                    raise RuntimeError(f"Agente '{target}' non trovato.")
+                    raise RuntimeError(f"Agent '{target}' not found.")
                 targets = [a]
                 if action in ("resume", "start") and a.locked_by_user and source != "user":
-                    raise RuntimeError(f"{a.name} è stato messo in pausa/fermato dall'utente: solo l'utente può "
-                                       "riattivarlo dalla dashboard.")
+                    raise RuntimeError(f"{a.name} was paused/stopped by the user: only the user can "
+                                       "resume it from the dashboard.")
                 if action == "pause":
                     a.status = "paused"
                     a.locked_by_user = a.locked_by_user or source == "user"
@@ -260,7 +260,7 @@ class Registry:
                 elif action == "rename":
                     new = str(value or "").strip()[:40]
                     if not new or new in self.agents:
-                        raise RuntimeError("Nuovo nome mancante o già usato.")
+                        raise RuntimeError("New name missing or already taken.")
                     del self.agents[a.name]
                     self.store.rename_agent(a.name, new)
                     for c, n in list(self.client_default.items()):
@@ -270,10 +270,10 @@ class Registry:
                     self.agents[new] = a
                 elif action in ("color", "recolor"):
                     if not (isinstance(value, str) and value.startswith("#") and len(value) == 7):
-                        raise RuntimeError("Colore nel formato #RRGGBB.")
+                        raise RuntimeError("Color must be #RRGGBB.")
                     a.color = value
                 else:
-                    raise RuntimeError(f"Azione sconosciuta: {action}")
+                    raise RuntimeError(f"Unknown action: {action}")
         for a in targets:
             self.persist(a)
         self.store.log(None if target in (None, "", "all", "*") else target, f"control:{action}",

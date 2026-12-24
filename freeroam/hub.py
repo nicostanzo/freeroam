@@ -100,10 +100,10 @@ def make_handler(hub):
         def _admit(self, need_token=True):
             # Host check blocks DNS rebinding; the token (never sent cross-origin) blocks CSRF.
             if self.headers.get("Host", "") not in allowed_hosts:
-                self._send(403, {"error": "host non ammesso"})
+                self._send(403, {"error": "host not allowed"})
                 return False
             if need_token and not secrets.compare_digest(self.headers.get("X-FreeRoam-Token", ""), hub.token):
-                self._send(401, {"error": "token mancante o errato"})
+                self._send(401, {"error": "missing or wrong token"})
                 return False
             return True
 
@@ -148,12 +148,12 @@ def make_handler(hub):
             try:
                 body = self._body()
             except Exception:
-                return self._send(400, {"error": "JSON non valido"})
+                return self._send(400, {"error": "invalid JSON"})
             try:
                 if url.path == "/api/call":
                     name = body.get("tool")
                     if name not in tools.TOOL_NAMES:
-                        return self._send(200, {"isError": True, "content": [{"type": "text", "text": f"Tool sconosciuto: {name}"}]})
+                        return self._send(200, {"isError": True, "content": [{"type": "text", "text": f"Unknown tool: {name}"}]})
                     try:
                         result = tools.call(hub, name, body.get("args") or {}, body.get("client") or "anon")
                     except AgentBlocked as exc:
@@ -185,8 +185,8 @@ def run_demo(hub, n, seconds):
     """Simulated agents that read real windows through UIA and point at their
     controls in parallel. Read-only: they hover, never click or type."""
     names = [f"Demo-{i + 1}" for i in range(n)]
-    lines = ["Leggo i pulsanti di questa finestra", "Questo campo sembra interessante", "Controllo il menu",
-             "Ok, passo alla prossima finestra", "Trovato!"]
+    lines = ["Reading the buttons of this window", "This field looks interesting", "Checking the menu",
+             "OK, moving to the next window", "Found it!"]
 
     def one(name):
         deadline = time.time() + seconds
@@ -212,7 +212,7 @@ def run_demo(hub, n, seconds):
             except Exception:
                 time.sleep(0.5)
         try:
-            tools.call(hub, "roam_say", {"agent": name, "text": "Demo finita, ciao!", "seconds": 2}, client="demo")
+            tools.call(hub, "roam_say", {"agent": name, "text": "Demo over, bye!", "seconds": 2}, client="demo")
             time.sleep(2.2)
             hub.registry.control("remove", name, source="user")
         except Exception:
@@ -228,7 +228,7 @@ def hotkey_loop(hub):
     """Ctrl+Alt+P: pause / resume every agent (the user's emergency brake)."""
     user32 = ctypes.windll.user32
     if not user32.RegisterHotKey(None, 1, 0x0002 | 0x0001 | 0x4000, ord("P")):
-        print("hotkey Ctrl+Alt+P non disponibile (già usata da un'altra app)", flush=True)
+        print("Ctrl+Alt+P hotkey unavailable (already used by another app)", flush=True)
         return
     msg = wintypes.MSG()
     while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
@@ -248,7 +248,7 @@ def serve(port=DEFAULT_PORT, speed=1.0, overlay=True):
 
         with urllib.request.urlopen(f"http://127.0.0.1:{info['port']}/api/health", timeout=1.5) as res:
             if json.loads(res.read()).get("pid") == info["pid"]:
-                print(f"FreeRoam è già in esecuzione (pid {info['pid']}, porta {info['port']}).", flush=True)
+                print(f"FreeRoam is already running (pid {info['pid']}, port {info['port']}).", flush=True)
                 return 0
     except Exception:
         pass
@@ -261,12 +261,12 @@ def serve(port=DEFAULT_PORT, speed=1.0, overlay=True):
         except OSError:
             hub.server = None
     if hub.server is None:
-        print(f"Nessuna porta libera tra {port} e {port + 9}.", flush=True)
+        print(f"No free port between {port} and {port + 9}.", flush=True)
         return 1
     port = hub.port
     hub.write_hub_file()
     hub.store.log(None, "hub_start", {"pid": os.getpid(), "port": port})
-    print(f"FreeRoam hub {VERSION} su http://127.0.0.1:{port}  (pid {os.getpid()})", flush=True)
+    print(f"FreeRoam hub {VERSION} on http://127.0.0.1:{port}  (pid {os.getpid()})", flush=True)
     threading.Thread(target=hub.server.serve_forever, name="http", daemon=True).start()
     threading.Thread(target=hotkey_loop, args=(hub,), name="hotkey", daemon=True).start()
 
@@ -278,7 +278,7 @@ def serve(port=DEFAULT_PORT, speed=1.0, overlay=True):
             hub.overlay.run()  # blocks until shutdown
         except Exception:
             traceback.print_exc()
-            print("Overlay non disponibile: continuo senza cursori a schermo.", flush=True)
+            print("Overlay unavailable: running without on-screen cursors.", flush=True)
             hub.overlay = None
     if not hub.stopping.is_set():
         try:

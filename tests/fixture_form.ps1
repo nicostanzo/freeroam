@@ -6,12 +6,12 @@ $form.Text = "FreeRoam Test"
 $form.Width = 420; $form.Height = 220
 $form.StartPosition = "Manual"; $form.Left = 200; $form.Top = 200
 $box = New-Object System.Windows.Forms.TextBox
-$box.Name = "Messaggio"; $box.AccessibleName = "Messaggio"
+$box.Name = "Message"; $box.AccessibleName = "Message"
 $box.Left = 20; $box.Top = 20; $box.Width = 360
 $btn = New-Object System.Windows.Forms.Button
-$btn.Text = "Conferma"; $btn.Left = 20; $btn.Top = 60; $btn.Width = 120
+$btn.Text = "Confirm"; $btn.Left = 20; $btn.Top = 60; $btn.Width = 120
 $lbl = New-Object System.Windows.Forms.Label
-$lbl.Text = "In attesa"; $lbl.Left = 20; $lbl.Top = 110; $lbl.Width = 360
-$btn.Add_Click({ $lbl.Text = "Ricevuto: " + $box.Text })
+$lbl.Text = "Waiting"; $lbl.Left = 20; $lbl.Top = 110; $lbl.Width = 360
+$btn.Add_Click({ $lbl.Text = "Received: " + $box.Text })
 $form.Controls.AddRange(@($box, $btn, $lbl))
 [void]$form.ShowDialog()

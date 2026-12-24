@@ -1,10 +1,10 @@
 {
   "id": "desktop-uia-snapshot",
-  "name": "Snapshot UIA della finestra attiva",
-  "description": "Legge l'albero di accessibilità della finestra in primo piano (zero pixel).",
+  "name": "UIA snapshot of the active window",
+  "description": "Reads the accessibility tree of the foreground window (zero pixels).",
   "params": [],
   "steps": [
-    { "op": "say", "args": { "text": "Leggo la finestra attiva" } }
+    { "op": "say", "args": { "text": "Reading the active window" } }
   ],
   "return_ui_tree": true
 }

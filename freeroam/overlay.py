@@ -140,7 +140,7 @@ class Overlay:
         self.banner_bg = self.canvas.create_rectangle(0, 0, 0, 0, fill="#da3633", outline="", state="hidden")
         self.banner = self.canvas.create_text(w // 2, 18, font=tkfont.Font(family="Segoe UI", size=11, weight="bold"),
                                               fill="white", state="hidden",
-                                              text="FreeRoam: agenti in PAUSA  (Ctrl+Alt+P per riprendere)")
+                                              text="FreeRoam: agents PAUSED  (Ctrl+Alt+P to resume)")
         self.root = root
         self.sprites = {}
         root.deiconify()

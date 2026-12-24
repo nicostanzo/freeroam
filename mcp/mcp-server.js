@@ -70,13 +70,13 @@ async function ensureHub() {
   }
   if (!starting) {
     starting = (async () => {
-      if (!(await spawnHub())) throw Error("Impossibile avviare Python per l'hub FreeRoam (imposta FREEROAM_PYTHON).");
+      if (!(await spawnHub())) throw Error("Cannot start Python for the FreeRoam hub (set FREEROAM_PYTHON).");
       for (let i = 0; i < 60; i++) {
         await new Promise((r) => setTimeout(r, 250));
         const next = readHubFile();
         if (await healthy(next)) return next;
       }
-      throw Error(`L'hub FreeRoam non si è avviato: guarda ${path.join(DATA, "hub.log")}`);
+      throw Error(`The FreeRoam hub did not start: see ${path.join(DATA, "hub.log")}`);
     })().finally(() => {
       starting = null;
     });
@@ -135,9 +135,9 @@ rl.on("line", async (line) => {
           capabilities: { tools: {} },
           serverInfo: { name: "freeroam", version: "0.2.0" },
           instructions:
-            "FreeRoam: desktop Windows multi-agente. Chiama roam_join con un nome unico, poi passa agent=<nome> in ogni " +
-            "chiamata. Osserva con roam_windows/roam_ui_tree (niente screenshot), agisci con roam_ui_action, raggruppa " +
-            "con roam_batch; roam_screenshot solo come ultima risorsa.",
+            "FreeRoam: multi-agent Windows desktop. Call roam_join with a unique name, then pass agent=<name> in every " +
+            "call. Observe with roam_windows/roam_ui_tree (no screenshots), act with roam_ui_action, group steps " +
+            "with roam_batch; roam_screenshot only as a last resort.",
         },
       });
     } else if (method === "tools/list") {

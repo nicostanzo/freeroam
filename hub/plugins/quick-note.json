@@ -1,0 +1,13 @@
+{
+  "id": "quick-note",
+  "name": "Quick note in Notepad",
+  "description": "Opens Notepad and types the given text. Params: text, window (Notepad's title in your Windows language: 'Notepad' in English, 'Blocco note' in Italian).",
+  "params": ["text", "window"],
+  "steps": [
+    { "op": "say", "args": { "text": "Opening Notepad" } },
+    { "op": "open", "args": { "target": "notepad" } },
+    { "op": "wait", "args": { "ms": 1500 } },
+    { "op": "type", "args": { "title": "{{window}}", "text": "{{text}}" } }
+  ],
+  "return_ui_tree": false
+}

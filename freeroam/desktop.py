@@ -66,7 +66,7 @@ def find_hwnd(hwnd=None, title=None):
         h = int(hwnd)
         if win32gui.IsWindow(h):
             return h
-        raise RuntimeError(f"Finestra hwnd {h} non trovata.")
+        raise RuntimeError(f"Window hwnd {h} not found.")
     if title:
         needle = str(title).lower()
         found = []
@@ -78,10 +78,10 @@ def find_hwnd(hwnd=None, title=None):
         win32gui.EnumWindows(cb, None)
         if found:
             return found[0]
-        raise RuntimeError(f"Nessuna finestra visibile che contenga '{title}'.")
+        raise RuntimeError(f"No visible window title contains '{title}'.")
     h = win32gui.GetForegroundWindow()
     if not h:
-        raise RuntimeError("Nessuna finestra in primo piano.")
+        raise RuntimeError("No foreground window.")
     return h
 
 
@@ -164,7 +164,7 @@ def ui_tree(hwnd, max_depth=6, max_items=80, include_text=False):
     max_items = max(10, min(300, int(max_items)))
     root = auto.ControlFromHandle(hwnd)
     if not root:
-        raise RuntimeError(f"UIA non riesce ad agganciare hwnd {hwnd}.")
+        raise RuntimeError(f"UIA cannot attach to hwnd {hwnd}.")
     items, controls = [], {}
 
     def walk(ctrl, depth):
@@ -229,7 +229,7 @@ def find_control(hwnd, name, control_type=None, max_depth=10):
     walk(root, 0)
     found = exact or partial
     if not found:
-        raise RuntimeError(f"Elemento '{name}' non trovato in '{window_title(hwnd)}'.")
+        raise RuntimeError(f"Element '{name}' not found in '{window_title(hwnd)}'.")
     return found
 
 
@@ -256,7 +256,7 @@ def act_on_control(ctrl, action, value=None):
         return "virtual_hover"
     if action == "set_value":
         if value is None:
-            raise RuntimeError("value è obbligatorio per set_value.")
+            raise RuntimeError("value is required for set_value.")
         try:
             ctrl.GetValuePattern().SetValue(str(value))
             return "uia_value_pattern"
@@ -283,7 +283,7 @@ def act_on_control(ctrl, action, value=None):
         l, t, r, b = _rect(ctrl)
         click((l + r) // 2, (t + b) // 2)
         return "real_click_center"
-    raise RuntimeError(f"Azione UIA non supportata: {action}")
+    raise RuntimeError(f"Unsupported UIA action: {action}")
 
 
 # ---------------------------------------------------------------- real input
@@ -395,16 +395,16 @@ def _vk(name):
     if len(n) == 1:
         res = user32.VkKeyScanW(ord(n))
         if res == -1:
-            raise RuntimeError(f"Tasto non riconosciuto: {name}")
+            raise RuntimeError(f"Unknown key: {name}")
         return res & 0xFF
-    raise RuntimeError(f"Tasto non riconosciuto: {name}")
+    raise RuntimeError(f"Unknown key: {name}")
 
 
 def send_keys(chord):
     """'ctrl+c', 'enter', 'alt+tab', 'ctrl+shift+esc'..."""
     keys = [_vk(k) for k in str(chord).replace(" ", "").split("+") if k]
     if not keys:
-        raise RuntimeError("Combinazione di tasti vuota.")
+        raise RuntimeError("Empty key combination.")
     with INPUT_LOCK:
         downs = [_key(vk=k, flags=0x0001 if k in EXTENDED else 0) for k in keys]
         ups = [_key(vk=k, flags=(0x0001 if k in EXTENDED else 0) | 0x0002) for k in reversed(keys)]
@@ -415,16 +415,15 @@ def send_keys(chord):
 # ---------------------------------------------------------------- open & capture
 
 KNOWN_FOLDERS = {
-    "desktop": "Desktop", "documents": "Documents", "documenti": "Documents",
-    "downloads": "Downloads", "download": "Downloads", "pictures": "Pictures", "immagini": "Pictures",
-    "music": "Music", "musica": "Music", "videos": "Videos", "video": "Videos", "home": "",
+    "desktop": "Desktop", "documents": "Documents", "downloads": "Downloads", "pictures": "Pictures",
+    "music": "Music", "videos": "Videos", "home": "",
 }
 
 
 def open_target(target):
     t = str(target or "").strip()
     if not t:
-        raise RuntimeError("Specifica cosa aprire (cartella, file, URL o app).")
+        raise RuntimeError("Say what to open (folder, file, URL or app).")
     key = t.lower()
     if key in KNOWN_FOLDERS:
         path = os.path.join(os.path.expanduser("~"), KNOWN_FOLDERS[key])

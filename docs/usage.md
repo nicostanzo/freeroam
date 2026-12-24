@@ -1,109 +1,110 @@
-# Uso quotidiano
+# Everyday use
 
-## I concetti in 30 secondi
+## The concepts in 30 seconds
 
-- **Hub:** un processo Python per utente (`python -m freeroam`). Tiene gli agenti, disegna i cursori, esegue le azioni
-  sul desktop e salva lo storico. Il ponte MCP lo avvia da solo, oppure lo avvii tu con `python -m freeroam start`.
-- **Agente:** un nome con un colore e un cursore. Nasce con `roam_join` e lo usa chi passa `agent="<nome>"` nei tool.
-  Un agente può essere `active`, `paused` o `stopped`.
-- **Cursore virtuale:** la freccia colorata con il nome. È disegnata da una finestra trasparente che lascia passare
-  i clic: **non è il mouse vero**, quindi tanti cursori si muovono insieme.
-- **Azioni UIA:** `invoke`, `set_value` e `focus` agiscono sui controlli tramite l'accessibilità di Windows, senza
-  mouse. Più agenti le fanno in parallelo.
-- **Input reale:** clic, digitazione, scorrimento e scorciatoie usano mouse e tastiera veri. Passano da un lock unico,
-  uno alla volta, e il tuo mouse torna dov'era dopo ogni clic.
+- **Hub:** one Python process per user (`python -m freeroam`). It holds the agents, draws the cursors, runs the
+  desktop actions and keeps the history. The MCP bridge starts it automatically, or you start it with
+  `python -m freeroam start`.
+- **Agent:** a name with a color and a cursor. It is created by `roam_join` and used by whoever passes
+  `agent="<name>"` to the tools. An agent is `active`, `paused` or `stopped`.
+- **Virtual cursor:** the colored arrow with the name. It is drawn by a transparent window that lets clicks through:
+  **it is not the real mouse**, so many cursors move at once.
+- **UIA actions:** `invoke`, `set_value` and `focus` act on controls through Windows accessibility, with no mouse.
+  Several agents do them in parallel.
+- **Real input:** clicks, typing, scrolling and shortcuts use the real mouse and keyboard. They go through one shared
+  lock, one at a time, and your mouse goes back where it was after every click.
 
-## Comandi
+## Commands
 
 ```powershell
-python -m freeroam start                  # hub in background (se non è già attivo)
-python -m freeroam status                 # stato dell'hub e degli agenti (JSON)
-python -m freeroam dashboard              # apre la dashboard nel browser
+python -m freeroam start                  # hub in the background (unless it's already running)
+python -m freeroam status                 # hub and agent status (JSON)
+python -m freeroam dashboard              # opens the dashboard in the browser
 python -m freeroam demo --agents 3 --seconds 40
 python -m freeroam stop
-python -m freeroam serve --speed 0.6      # in primo piano: log a terminale, animazioni più rapide
-python -m freeroam serve --no-overlay     # senza cursori a schermo (solo API)
+python -m freeroam serve --speed 0.6      # in the foreground: log in the terminal, faster animations
+python -m freeroam serve --no-overlay     # without on-screen cursors (API only)
 ```
 
-## La dashboard (http://127.0.0.1:3857)
+## The dashboard (http://127.0.0.1:3857)
 
-- **Schermo live:** una mappa delle finestre e dei cursori degli agenti, aggiornata 5 volte al secondo.
-- **Agenti:** stato, azione in corso, numero di azioni e i pulsanti Pausa/Riprendi, Stop e ✕ (rimuovi).
-- **Pausa tutti / Riprendi tutti:** fa la stessa cosa di **Ctrl+Alt+P**.
-- **Journal:** le ultime 80 azioni.
-- **Demo 3 agenti:** prova lo spettacolo senza nessuna AI.
+- **Live screen:** a map of the windows and the agents' cursors, refreshed 5 times a second.
+- **Agents:** status, current action, number of actions, and the Pause/Resume, Stop and ✕ (remove) buttons.
+- **Pause all / Resume all:** same as **Ctrl+Alt+P**.
+- **Journal:** the latest 80 actions.
+- **Demo: 3 agents:** try the show without any AI.
 
-Pausa e stop dati dalla dashboard o con Ctrl+Alt+P sono **dell'utente**: un agente non può annullarli via MCP.
+Pause and stop from the dashboard or Ctrl+Alt+P belong to **the user**: an agent cannot undo them over MCP.
 
-## Cosa chiedere all'agente (esempi di prompt)
+## What to ask the agent (example prompts)
 
-- *"Entra in FreeRoam come Gemini-Note, apri il Blocco note e scrivi la lista della spesa: latte, pane, uova."*
-- *"Come Gemini-Impostazioni apri le impostazioni di Windows e portami alla pagina Bluetooth. Indicami col cursore
-  l'interruttore, ma non cambiarlo."*
-- *"Leggi la finestra di Esplora file e dimmi quanti file ci sono in Download."*
-- *"Mostrami gli agenti FreeRoam attivi e cosa stanno facendo."*
-- *"Metti in pausa Gemini-Note."*
-- *"Riprendi tutti gli agenti."* Funziona solo per quelli messi in pausa via MCP, non per quelli fermati da te.
-- *"Esegui il plugin nota-veloce con testo 'chiamare Marco'."*
+- *"Join FreeRoam as Gemini-Notes, open Notepad and type the shopping list: milk, bread, eggs."*
+- *"As Gemini-Settings, open Windows Settings and take me to the Bluetooth page. Point your cursor at the switch, but
+  don't change it."*
+- *"Read the File Explorer window and tell me how many files are in Downloads."*
+- *"Show me the active FreeRoam agents and what they are doing."*
+- *"Pause Gemini-Notes."*
+- *"Resume all agents."* This only works for agents paused over MCP, not for the ones you stopped yourself.
+- *"Run the quick-note plugin with text 'call Marco' and window 'Notepad'."* On Italian Windows the window is
+  'Blocco note'.
 
-Consigli:
+Tips:
 
-- Chiedi azioni **semantiche** ("premi il pulsante Salva") e non coordinate.
-- Chiedi all'agente di **dire cosa fa** (`roam_say`): vedrai i suoi fumetti sullo schermo.
-- Per lavori lunghi, chiedi di raggruppare i passi in un `roam_batch`.
+- Ask for **semantic** actions ("press the Save button"), not coordinates.
+- Ask the agent to **say what it is doing** (`roam_say`): you'll see its speech bubbles on screen.
+- For long jobs, ask it to group the steps in one `roam_batch`.
 
-## Più agenti in parallelo
+## Several agents in parallel
 
-1. Ogni agente deve avere un **nome diverso**. Con lo swarm di Antigravity usa il nome del worker; in conversazioni
-   separate dai un nome a ciascuna.
-2. Dai a ciascuno **finestre diverse**: due agenti che scrivono nella stessa finestra si alternano, ma il risultato
-   è caotico.
-3. Le letture (`roam_windows`, `roam_ui_tree`) e le azioni UIA vanno in parallelo vero. Clic e digitazione reali
-   vanno in fila.
+1. Every agent needs a **different name**. In an Antigravity swarm use the worker name; in separate conversations
+   give each one a name.
+2. Give each agent **different windows**: two agents typing into the same window take turns, but the result is
+   chaotic.
+3. Reads (`roam_windows`, `roam_ui_tree`) and UIA actions run truly in parallel. Real clicks and typing queue up.
 
-## Plugin (workflow JSON)
+## Plugins (JSON workflows)
 
-Un plugin è un file `hub/plugins/<id>.json` con una lista di passi uguale a quella di `roam_batch`. Viene riletto a
-ogni chiamata, quindi non serve riavviare niente.
+A plugin is a file `hub/plugins/<id>.json` with a list of steps, the same as in `roam_batch`. It is read again on
+every call, so nothing needs restarting.
 
 ```json
 {
-  "id": "nota-veloce",
-  "name": "Nota veloce nel Blocco note",
-  "description": "Apre il Blocco note e scrive il testo indicato.",
-  "params": ["testo"],
+  "id": "quick-note",
+  "name": "Quick note in Notepad",
+  "description": "Opens Notepad and types the given text.",
+  "params": ["text", "window"],
   "steps": [
-    { "op": "say",  "args": { "text": "Apro il Blocco note" } },
+    { "op": "say",  "args": { "text": "Opening Notepad" } },
     { "op": "open", "args": { "target": "notepad" } },
     { "op": "wait", "args": { "ms": 1500 } },
-    { "op": "type", "args": { "title": "Blocco note", "text": "{{testo}}" } }
+    { "op": "type", "args": { "title": "{{window}}", "text": "{{text}}" } }
   ],
   "return_ui_tree": false,
   "continue_on_error": false
 }
 ```
 
-- **Op disponibili:** `open`, `focus_window`, `ui_action`, `move`, `click`, `type`, `press`, `scroll`, `wait`, `say`.
-- **Segnaposto:** `{{nome}}` viene sostituito con `params.nome` di `roam_run_plugin`. Il valore è inserito come testo
-  JSON-escaped.
-- **Titoli:** i titoli delle finestre dipendono dalla lingua di Windows ("Blocco note" in italiano, "Notepad" in
-  inglese).
-- **Elenco:** `roam_plugins` mostra i plugin disponibili, anche dalla dashboard (`/api/plugins`).
+- **Available ops:** `open`, `focus_window`, `ui_action`, `move`, `click`, `type`, `press`, `scroll`, `wait`, `say`.
+- **Placeholders:** `{{name}}` is replaced with `params.name` from `roam_run_plugin`. The value is inserted as
+  JSON-escaped text.
+- **Window titles:** they depend on the Windows language ("Notepad" in English, "Blocco note" in Italian). That's
+  why `quick-note` takes the title as a parameter.
+- **Listing:** `roam_plugins` shows the available plugins; so does the dashboard API (`/api/plugins`).
 
-## Dove finiscono i dati
+## Where the data goes
 
-| File | Contenuto |
+| File | Contents |
 | --- | --- |
-| `data\state.db` | SQLite: gli agenti (nome, colore, stato, posizione, contatori) e il journal, fino a 5000 righe |
-| `data\hub.json` | porta, pid e token dell'hub in esecuzione; lo leggono ponte e CLI |
-| `data\hub.log` | log dell'hub quando gira in background |
+| `data\state.db` | SQLite: the agents (name, color, status, position, counters) and the journal, up to 5000 rows |
+| `data\hub.json` | port, pid and token of the running hub; the bridge and the CLI read it |
+| `data\hub.log` | the hub's log when it runs in the background |
 
-`data\` è esclusa da git. Per ricominciare da zero: `python -m freeroam stop`, poi cancella `data\`.
+`data\` is excluded from git. To start from scratch: `python -m freeroam stop`, then delete `data\`.
 
-## Sicurezza in breve
+## Security in brief
 
-- L'hub ascolta **solo su 127.0.0.1**.
-- Ogni chiamata API vuole il token di `data\hub.json` (header `X-FreeRoam-Token`) e un header `Host` locale. Così una
-  pagina web aperta nel browser non può comandare il desktop.
-- Un agente che usa FreeRoam può fare sul desktop **tutto quello che faresti tu**. Tieni d'occhio i cursori e usa
-  **Ctrl+Alt+P** se qualcosa non ti torna.
+- The hub listens **only on 127.0.0.1**.
+- Every API call needs the token from `data\hub.json` (header `X-FreeRoam-Token`) and a local `Host` header. That way
+  a web page open in your browser cannot drive your desktop.
+- An agent using FreeRoam can do on the desktop **everything you could do**. Keep an eye on the cursors and press
+  **Ctrl+Alt+P** if something looks wrong.

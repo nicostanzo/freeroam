@@ -1,13 +1,15 @@
 # CLAUDE.md
 
-Le istruzioni del progetto, valide per ogni AI, sono in AGENTS.md:
+The project instructions, valid for every AI, are in AGENTS.md:
 
 @AGENTS.md
 
-## Note per Claude Code
+## Notes for Claude Code
 
-- Per usare FreeRoam da Claude Code (MCP e skill) vedi `docs/setup.md`, sezione "Claude Code".
-- Su questa macchina l'interprete è `python` (Python 3.11 da Microsoft Store). Il ponte avvia l'hub con `pythonw`.
-- Dopo ogni modifica a `freeroam/*.py`: `python -m freeroam stop` prima di testare.
-- **Commit:** non aggiungere mai il trailer `Co-Authored-By: Claude …`, né altre firme o attribuzioni AI, in commit o
-  PR (richiesta dell'utente: Claude non deve comparire tra i contributor su GitHub).
+- To use FreeRoam from Claude Code (MCP and skill), see `docs/setup.md`, section "Claude Code".
+- On this machine the interpreter is `python` (Python 3.11 from the Microsoft Store). The bridge starts the hub with
+  `pythonw`.
+- After any change to `freeroam/*.py`: `python -m freeroam stop` before testing.
+- **Commits:** never add the `Co-Authored-By: Claude …` trailer, or any other AI signature or attribution, to commits
+  or PRs (user's request: Claude must not appear among the GitHub contributors).
+- Personal, local-only instructions live in `CLAUDE.local.md` (git-ignored).

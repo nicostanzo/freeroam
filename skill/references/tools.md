@@ -1,138 +1,136 @@
-# Riferimento dei tool FreeRoam
+# FreeRoam tool reference
 
-Tutti i tool accettano `agent` (string): il nome con cui sei entrato con `roam_join`. Le eccezioni sono `roam_join`,
-`roam_agents`, `roam_control` e `roam_journal`. Le coordinate sono **pixel fisici dello schermo**, gli stessi dei
-`rect` restituiti da UIA (`[left, top, right, bottom]`).
+Every tool accepts `agent` (string): the name you joined with via `roam_join`. The exceptions are `roam_join`,
+`roam_agents`, `roam_control` and `roam_journal`. Coordinates are **physical screen pixels**, the same as the UIA
+`rect`s (`[left, top, right, bottom]`).
 
-Per indicare una finestra puoi passare `hwnd` (numero, da `roam_windows`) oppure `title` (una parte del titolo, senza
-distinzione tra maiuscole e minuscole). Se non indichi nessuna delle due, si usa la finestra in primo piano.
+To target a window, pass `hwnd` (number, from `roam_windows`) or `title` (part of the title, case-insensitive). If you
+pass neither, the foreground window is used.
 
-## Identità
+## Identity
 
 ### `roam_join`
-`{ "name": "Gemini-Mail", "color": "#4F8EF7" }`. Il colore è facoltativo.
-Restituisce `{ "agent": "Gemini-Mail", "color": "#4F8EF7", "note": "..." }`. Se lo chiami di nuovo con lo stesso nome,
-ritrovi lo stesso agente.
+`{ "name": "Gemini-Mail", "color": "#4F8EF7" }`. The color is optional.
+Returns `{ "agent": "Gemini-Mail", "color": "#4F8EF7", "note": "..." }`. Calling it again with the same name gets you
+the same agent.
 
-## Osservare
+## Observing
 
 ### `roam_windows`
-`{ "agent": "Gemini-Mail" }` restituisce `{ "windows": [ { "hwnd", "pid", "title", "class", "rect", "minimized" } ] }`.
+`{ "agent": "Gemini-Mail" }` returns `{ "windows": [ { "hwnd", "pid", "title", "class", "rect", "minimized" } ] }`.
 
 ### `roam_ui_tree`
 ```json
-{ "agent": "Gemini-Mail", "title": "Blocco note", "max_depth": 6, "max_items": 80, "include_text": false }
+{ "agent": "Gemini-Mail", "title": "Notepad", "max_depth": 6, "max_items": 80, "include_text": false }
 ```
-Restituisce `{ "hwnd", "title", "count", "elements": [ { "id", "type", "name", "rect", "value?" } ] }`.
+Returns `{ "hwnd", "title", "count", "elements": [ { "id", "type", "name", "rect", "value?" } ] }`.
 
-- I tipi possibili sono Button, Edit, Document, Link, Tab, MenuItem, ComboBox, CheckBox, RadioButton, ListItem,
-  TreeItem, DataItem, SplitButton, Slider e Text.
-- I Text compaiono solo con `include_text: true`.
-- Gli `id` restano validi fino al prossimo `roam_ui_tree` dello stesso agente.
+- Possible types: Button, Edit, Document, Link, Tab, MenuItem, ComboBox, CheckBox, RadioButton, ListItem, TreeItem,
+  DataItem, SplitButton, Slider and Text.
+- Text elements appear only with `include_text: true`.
+- The `id`s stay valid until the same agent's next `roam_ui_tree`.
 
 ### `roam_screenshot` (fallback)
-`{ "agent": "...", "title": "Paint" }`. Senza finestra cattura tutto il desktop.
+`{ "agent": "...", "title": "Paint" }`. Without a window it captures the whole desktop.
 
-Restituisce un'immagine JPEG (lato lungo al massimo 1280 px) più `{ "rect", "scale" }`. Per convertire le coordinate
-dell'immagine in pixel dello schermo: `x = rect[0] + x_img / scale`.
+Returns a JPEG (longest side at most 1280 px) plus `{ "rect", "scale" }`. To convert image coordinates to screen
+pixels: `x = rect[0] + x_img / scale`.
 
-## Agire
+## Acting
 
 ### `roam_ui_action`
 ```json
-{ "agent": "Gemini-Mail", "title": "Impostazioni", "name": "Bluetooth", "control_type": "Button", "action": "invoke" }
-{ "agent": "Gemini-Mail", "id": 7, "action": "set_value", "value": "ciao" }
+{ "agent": "Gemini-Mail", "title": "Settings", "name": "Bluetooth", "control_type": "Button", "action": "invoke" }
+{ "agent": "Gemini-Mail", "id": 7, "action": "set_value", "value": "hello" }
 ```
 
-| `action` | Cosa fa | Usa il mouse reale? |
+| `action` | What it does | Uses the real mouse? |
 | --- | --- | --- |
-| `invoke` (default) | Invoke, poi Select, Toggle o Expand; in ultima istanza un clic al centro dell'elemento | solo nell'ultimo caso |
-| `click` | come `invoke` | solo nell'ultimo caso |
-| `set_value` | ValuePattern; altrimenti focus, Ctrl+A e digitazione | solo nel fallback |
-| `focus` | sposta il focus sul controllo | no |
-| `hover` | sposta solo il tuo cursore virtuale sull'elemento | no |
+| `invoke` (default) | Invoke, then Select, Toggle or Expand; as a last resort a click at the element's center | only in the last case |
+| `click` | same as `invoke` | only in the last case |
+| `set_value` | ValuePattern; otherwise focus, Ctrl+A and typing | only in the fallback |
+| `focus` | moves the focus to the control | no |
+| `hover` | moves only your virtual cursor onto the element | no |
 
-La risposta indica il metodo usato, per esempio `"method": "uia_invoke"` o `"real_click_center"`.
+The reply says which method was used, for example `"method": "uia_invoke"` or `"real_click_center"`.
 
 ### `roam_move`
-`{ "agent": "...", "x": 800, "y": 400 }`: sposta solo il tuo cursore virtuale. Serve per indicare qualcosa
-all'utente.
+`{ "agent": "...", "x": 800, "y": 400 }`: moves only your virtual cursor. Use it to point something out to the user.
 
 ### `roam_click`
-`{ "agent": "...", "x": 800, "y": 400, "button": "left", "count": 2 }`: clic reale. Dopo il clic il mouse
-dell'utente torna dov'era.
+`{ "agent": "...", "x": 800, "y": 400, "button": "left", "count": 2 }`: real click. After the click the user's mouse
+goes back where it was.
 
 ### `roam_type`
-`{ "agent": "...", "title": "Blocco note", "text": "riga 1\nriga 2" }`: tastiera reale, Unicode supportato, `\n`
-diventa Invio.
+`{ "agent": "...", "title": "Notepad", "text": "line 1\nline 2" }`: real keyboard, Unicode supported, `\n` becomes
+Enter.
 
 ### `roam_press`
-`{ "agent": "...", "title": "Blocco note", "keys": "ctrl+s" }`. Nomi accettati:
+`{ "agent": "...", "title": "Notepad", "keys": "ctrl+s" }`. Accepted names:
 
-- modificatori: ctrl, alt, shift, win;
-- tasti speciali: enter, esc, tab, space, backspace, delete, insert, home, end, pageup, pagedown, up, down, left,
-  right, f1…f24;
-- lettere e cifre singole.
+- modifiers: ctrl, alt, shift, win;
+- special keys: enter, esc, tab, space, backspace, delete, insert, home, end, pageup, pagedown, up, down, left, right,
+  f1…f24;
+- single letters and digits.
 
 ### `roam_scroll`
-`{ "agent": "...", "title": "Chrome", "dy": 300 }`: `dy` positivo scorre giù, negativo su; 100 corrisponde a uno
-scatto della rotella. In alternativa a `title` passa `x` e `y`.
+`{ "agent": "...", "title": "Chrome", "dy": 300 }`: positive `dy` scrolls down, negative up; 100 is one wheel notch.
+Instead of `title` you can pass `x` and `y`.
 
 ### `roam_open`
-`{ "agent": "...", "target": "downloads" }`. Accetta:
+`{ "agent": "...", "target": "downloads" }`. Accepts:
 
-- cartelle note: desktop, documents (o documenti), downloads, pictures (o immagini), music (o musica), videos
-  (o video), home;
-- un percorso;
-- un URL;
-- il nome di un'app (notepad, calc, mspaint, chrome, code…).
+- known folders: desktop, documents, downloads, pictures, music, videos, home;
+- a path;
+- a URL;
+- an app name (notepad, calc, mspaint, chrome, code…).
 
 ### `roam_say`
-`{ "agent": "...", "text": "Apro le impostazioni", "seconds": 4 }`: un fumetto accanto al tuo cursore.
+`{ "agent": "...", "text": "Opening the settings", "seconds": 4 }`: a speech bubble next to your cursor.
 
-## Batch e plugin
+## Batches and plugins
 
 ### `roam_batch`
 ```json
 {
   "agent": "Gemini-Mail",
-  "title": "Blocco note",
+  "title": "Notepad",
   "steps": [
-    { "op": "say", "args": { "text": "Scrivo la nota" } },
+    { "op": "say", "args": { "text": "Writing the note" } },
     { "op": "open", "args": { "target": "notepad" } },
     { "op": "wait", "args": { "ms": 1500 } },
-    { "op": "type", "args": { "title": "Blocco note", "text": "Ciao!" } }
+    { "op": "type", "args": { "title": "Notepad", "text": "Hello!" } }
   ],
   "return_ui_tree": true,
   "continue_on_error": false
 }
 ```
-Gli `args` di ogni passo sono quelli del tool con lo stesso nome; `wait` usa `ms`, al massimo 10000.
+Each step's `args` are those of the tool with the same name; `wait` uses `ms`, at most 10000.
 
-- Il batch si ferma al primo errore, salvo `continue_on_error`.
-- Una pausa o uno stop ha effetto tra un passo e l'altro.
-- Alla fine restituisce l'albero UIA della finestra indicata da `hwnd` o `title`.
+- The batch stops at the first error, unless `continue_on_error` is set.
+- A pause or stop takes effect between steps.
+- At the end it returns the UIA tree of the window given by `hwnd` or `title`.
 
 ### `roam_plugins` / `roam_run_plugin`
-`{ "agent": "...", "id": "nota-veloce", "params": { "testo": "comprare il latte" } }`. I segnaposto `{{testo}}` nei
-passi del plugin vengono sostituiti con i valori di `params`.
+`{ "agent": "...", "id": "quick-note", "params": { "text": "buy milk", "window": "Notepad" } }`. The `{{text}}` and
+`{{window}}` placeholders in the plugin's steps are filled from `params`.
 
-## Gestione
+## Management
 
-- `roam_agents` restituisce `{ "global_pause", "screen", "agents": [ { "name", "color", "status", "x", "y", "doing",
-  "say", "actions", "idle_s", "visible", "locked_by_user" } ] }`.
-- `roam_control` accetta per esempio `{ "action": "pause", "target": "Gemini-Mail" }` oppure
+- `roam_agents` returns `{ "global_pause", "screen", "agents": [ { "name", "color", "status", "x", "y", "doing", "say",
+  "actions", "idle_s", "visible", "locked_by_user" } ] }`.
+- `roam_control` takes for example `{ "action": "pause", "target": "Gemini-Mail" }` or
   `{ "action": "pause", "target": "all" }`.
-  - Azioni: `pause`, `resume`, `stop`, `remove`, `rename` (`value` = nuovo nome), `color` (`value` = `#RRGGBB`).
-  - Un agente con `locked_by_user: true` è stato fermato dall'utente: `resume` via MCP viene rifiutato.
-- `roam_journal` accetta `{ "limit": 30, "agent": "Gemini-Mail" }` e restituisce le ultime azioni, dalla più recente.
+  - Actions: `pause`, `resume`, `stop`, `remove`, `rename` (`value` = new name), `color` (`value` = `#RRGGBB`).
+  - An agent with `locked_by_user: true` was stopped by the user: `resume` over MCP is refused.
+- `roam_journal` takes `{ "limit": 30, "agent": "Gemini-Mail" }` and returns the latest actions, newest first.
 
-## Errori tipici
+## Common errors
 
-| Messaggio | Cosa fare |
+| Message | What to do |
 | --- | --- |
-| `... è in pausa` / `pausa globale` | fermati e avvisa l'utente |
-| `... è stato fermato` | non fare altre azioni sul desktop |
-| `Elemento '...' non trovato` | rileggi `roam_ui_tree`; usa una parte del nome o un `max_depth` più alto |
-| `Nessun roam_ui_tree recente per questa finestra` | chiama `roam_ui_tree` prima di usare gli `id` |
-| `Non riesco a portare in primo piano ...` | usa `roam_ui_action` con `set_value` invece di `roam_type` |
+| `... is paused` / `global pause` | stop and tell the user |
+| `... was stopped` | do not perform any more desktop actions |
+| `Element '...' not found` | read `roam_ui_tree` again; use part of the name or a higher `max_depth` |
+| `No recent roam_ui_tree for this window` | call `roam_ui_tree` before using `id`s |
+| `Cannot bring ... to the front` | use `roam_ui_action` with `set_value` instead of `roam_type` |
