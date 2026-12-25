@@ -1,34 +1,48 @@
 <div align="center">
 
 <!-- Header Banner -->
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0d1117,50:161b22,100:00f5d4&height=210&section=header&text=FreeRoam&fontSize=64&fontColor=e6edf3&animation=fadeIn&fontAlignY=38&desc=Multi-Agent%20Windows%20Desktop%20Control%20over%20MCP&descAlignY=60&descSize=19" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0d1117,50:161b22,100:00f5d4&height=190&section=header&text=FreeRoam&fontSize=64&fontColor=e6edf3&animation=fadeIn&fontAlignY=38&desc=Multi-Agent%20Windows%20Desktop%20Control%20over%20MCP&descAlignY=62&descSize=19" width="100%" />
 
-<!-- Typing SVG -->
-<a href="https://github.com/nicostanzo/freeroam">
-  <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=18&duration=2800&pause=1200&color=00F5D4&center=true&vCenter=true&width=700&lines=Multiple+AI+agents%2C+each+with+its+own+colored+cursor;Parallel+UIA+actions+with+serialized+mouse+%26+keyboard;Local-first+%E2%80%A2+Zero+API+keys+%E2%80%A2+Built+for+Windows" alt="Typing SVG" />
-</a>
+<!-- Row 1: Core Repo Badges -->
+<p>
+  <img src="https://img.shields.io/badge/VERSION-V0.2.0-0088cc?style=for-the-badge&logo=github&logoColor=white&labelColor=555555" alt="Version" />
+  <img src="https://img.shields.io/badge/PYTHON-3.10+-4c1?style=for-the-badge&logo=python&logoColor=white&labelColor=555555" alt="Python" />
+  <img src="https://img.shields.io/badge/NODE.JS-18+-5a2d82?style=for-the-badge&logo=node.js&logoColor=white&labelColor=555555" alt="Node.js" />
+  <img src="https://img.shields.io/badge/PLATFORM-WINDOWS-0078D4?style=for-the-badge&logo=windows&logoColor=white&labelColor=555555" alt="Windows" />
+  <img src="https://img.shields.io/badge/STATUS-LOCAL--FIRST-4c1?style=for-the-badge&logo=shield&logoColor=white&labelColor=555555" alt="Local First" />
+</p>
 
-<br/>
+<!-- Row 2: Activity & Community Badges -->
+<p>
+  <a href="https://github.com/nicostanzo/freeroam/commits/main"><img src="https://img.shields.io/github/commit-activity/m/nicostanzo/freeroam?style=for-the-badge&label=COMMIT&color=0088cc&logo=github&logoColor=white&labelColor=555555" alt="Commit Activity" /></a>
+  <a href="https://github.com/nicostanzo/freeroam/pulls"><img src="https://img.shields.io/badge/PRS-WELCOME-4c1?style=for-the-badge&logo=github&logoColor=white&labelColor=555555" alt="PRs Welcome" /></a>
+  <img src="https://img.shields.io/badge/API%20KEYS-NONE-fe7d37?style=for-the-badge&logo=key&logoColor=white&labelColor=555555" alt="No API Keys" />
+</p>
 
-![Python](https://img.shields.io/badge/Python-3.10+-0d1117?style=for-the-badge&logo=python&logoColor=00f5d4)
-![Node](https://img.shields.io/badge/Node.js-18+-0d1117?style=for-the-badge&logo=node.js&logoColor=3fb950)
-![Windows](https://img.shields.io/badge/Windows-UIA%20%2B%20SendInput-0d1117?style=for-the-badge&logo=windows&logoColor=00bbf9)
-![MCP](https://img.shields.io/badge/Protocol-MCP-0d1117?style=for-the-badge&color=00f5d4)
-![Local First](https://img.shields.io/badge/API%20Keys-None-0d1117?style=for-the-badge&color=3fb950)
+<!-- Row 3: Compatible AI Clients -->
+<p>
+  <img src="https://img.shields.io/badge/Antigravity-4285F4?style=flat&logo=google&logoColor=white" alt="Antigravity" />
+  <img src="https://img.shields.io/badge/Claude%20Code-D97757?style=flat&logo=anthropic&logoColor=white" alt="Claude Code" />
+  <img src="https://img.shields.io/badge/Cursor-1F2937?style=flat&logo=cursor&logoColor=white" alt="Cursor" />
+  <img src="https://img.shields.io/badge/VS%20Code-007ACC?style=flat&logo=visualstudiocode&logoColor=white" alt="VS Code" />
+  <img src="https://img.shields.io/badge/Gemini%20CLI-8E75B2?style=flat&logo=googlegemini&logoColor=white" alt="Gemini CLI" />
+  <img src="https://img.shields.io/badge/Codex-10A37F?style=flat&logo=openai&logoColor=white" alt="Codex" />
+  <img src="https://img.shields.io/badge/Any%20MCP%20Client-00B894?style=flat" alt="Any MCP Client" />
+</p>
 
 <br/>
 
 <p>
-  <b>A local hub for Windows where several AI agents work on the desktop together — each with its own colored cursor on screen.</b><br/>
-  No external API keys. No model connected to the hub. Just Antigravity (or any MCP client) driving Windows natively.
+  &#x1F5B1;&#xFE0F; <b>Your own multi-agent Windows desktop hub. Colored cursors, parallel UIA actions &amp; zero API keys.</b>
 </p>
 
 <p>
-  <a href="#-quick-setup-antigravity">Quick Setup</a> •
-  <a href="#-architecture">Architecture</a> •
-  <a href="#-usage">Usage</a> •
-  <a href="#-mcp-tools">MCP Tools</a> •
-  <a href="docs/setup.md">Docs</a>
+  <a href="#-quick-setup-antigravity">&#x1F680; Quick Setup</a> &middot;
+  <a href="CHANGELOG.md">&#x2728; What's New</a> &middot;
+  <a href="#-usage">&#x2699;&#xFE0F; Usage Guide</a> &middot;
+  <a href="#-mcp-tools">&#x1F6E0;&#xFE0F; MCP Tools</a> &middot;
+  <a href="docs/privacy.md">&#x1F512; Privacy</a> &middot;
+  <a href="docs/setup.md">&#x1F4DA; Docs</a>
 </p>
 
 </div>
