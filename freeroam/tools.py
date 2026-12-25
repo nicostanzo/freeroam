@@ -62,11 +62,20 @@ TOOLS = [
      "inputSchema": _obj({"text": {"type": "string"}, "seconds": {"type": "number", "default": 4}}, ["text"])},
     {"name": "roam_screenshot", "description": "FALLBACK only when UIA is not enough: JPEG of the window (or the whole desktop if "
      "no window is given). Screen pixels = rect[0] + x_img/scale, rect[1] + y_img/scale.",
-     "inputSchema": _obj({**WIN})},
+     "inputSchema": _obj({**WIN, "max_side": {"type": "number", "default": 1280},
+                          "quality": {"type": "number", "default": 75}})},
+    {"name": "roam_wait_for", "description": "Wait until a window or a control appears (or disappears) instead of polling "
+     "roam_ui_tree in a loop. Polls UIA every poll_ms; a pause, stop or killswitch interrupts it.",
+     "inputSchema": _obj({**WIN, "name": {"type": "string", "description": "Control name (omit to wait for the window)"},
+                          "control_type": {"type": "string"},
+                          "state": {"type": "string", "enum": ["appear", "disappear"], "default": "appear"},
+                          "timeout_ms": {"type": "number", "default": 5000},
+                          "poll_ms": {"type": "number", "default": 120}})},
     {"name": "roam_batch", "description": "Run several steps in ONE round trip and get the final UIA tree. op: open, "
-     "focus_window, ui_action, move, click, type, press, scroll, wait, say (args as in the tools of the same name; wait uses ms).",
+     "focus_window, ui_action, move, click, type, press, scroll, wait, wait_for, say (args as in the tools of the same "
+     "name; wait uses ms). Prefer this over many separate calls.",
      "inputSchema": _obj({**WIN, "steps": {"type": "array", "items": {"type": "object", "properties": {
-         "op": {"type": "string", "enum": ["open", "focus_window", "ui_action", "move", "click", "type", "press", "scroll", "wait", "say"]},
+         "op": {"type": "string", "enum": ["open", "focus_window", "ui_action", "move", "click", "type", "press", "scroll", "wait", "wait_for", "say"]},
          "args": {"type": "object"}}, "required": ["op"]}},
          "return_ui_tree": {"type": "boolean", "default": True},
          "continue_on_error": {"type": "boolean", "default": False}}, ["steps"])},
@@ -167,13 +176,19 @@ def h_click(a, hub, args):
     return {"ok": True, "clicked": [x, y]}
 
 
-def _focus_and_point(a, hub, args):
-    """Bring the target window forward (if named) and glide to the focused control."""
+def _focus(a, hub, args):
+    """Bring the target window forward (if named). Call under INPUT_LOCK."""
     if args.get("hwnd") or args.get("title"):
         res = desktop.focus_window(_hwnd(args))
         if not res["foreground"]:
             raise RuntimeError(f"Cannot bring '{res['title']}' to the front: for safety no keys are sent "
                                "(they would land in another window). Use roam_ui_action set_value.")
+        return res["focused"]
+    return None
+
+
+def _point(a, hub):
+    """Glide to the focused control. Never touches real input, so it runs outside INPUT_LOCK."""
     try:
         rect = desktop.control_rect(auto.GetFocusedControl())
         if rect[2] > rect[0]:
@@ -183,11 +198,20 @@ def _focus_and_point(a, hub, args):
         pass
 
 
+def _require_foreground(hwnd):
+    if hwnd is not None and not desktop.is_foreground(hwnd):
+        raise RuntimeError("The target window is no longer in the foreground: for safety no keys are sent "
+                           "(they would land in another window). Use roam_ui_action set_value.")
+
+
 def h_type(a, hub, args):
     txt = str(args.get("text", ""))
     a.doing = f"typing \"{txt[:20]}\""
     with desktop.INPUT_LOCK:
-        _focus_and_point(a, hub, args)
+        hwnd = _focus(a, hub, args)
+    _point(a, hub)
+    with desktop.INPUT_LOCK:
+        _require_foreground(hwnd)
         desktop.type_text(txt)
     a.actions += 1
     hub.store.log(a.name, "type", {"length": len(txt)})
@@ -198,7 +222,10 @@ def h_press(a, hub, args):
     keys = str(args.get("keys", "")).strip()
     a.doing = f"pressing {keys}"
     with desktop.INPUT_LOCK:
-        _focus_and_point(a, hub, args)
+        hwnd = _focus(a, hub, args)
+    _point(a, hub)
+    with desktop.INPUT_LOCK:
+        _require_foreground(hwnd)
         desktop.send_keys(keys)
     a.actions += 1
     hub.store.log(a.name, "press", {"keys": keys})
@@ -225,7 +252,7 @@ def h_open(a, hub, args):
     res = desktop.open_target(args.get("target"))
     a.actions += 1
     hub.store.log(a.name, "open", res)
-    time.sleep(0.4)
+    time.sleep(0.1)
     return res
 
 
@@ -238,7 +265,9 @@ def h_say(a, hub, args):
 def h_screenshot(a, hub, args):
     rect = desktop.window_rect(_hwnd(args)) if (args.get("hwnd") or args.get("title")) else None
     a.doing = "looking (screenshot)"
-    shot = desktop.capture(rect)
+    max_side = max(320, min(3840, int(args.get("max_side", 1280))))
+    quality = max(20, min(95, int(args.get("quality", 75))))
+    shot = desktop.capture(rect, max_side=max_side, quality=quality)
     hub.store.log(a.name, "screenshot", {"rect": shot["rect"]})
     meta = {k: v for k, v in shot.items() if k not in ("data", "mimeType")}
     return {"content": [{"type": "image", "data": shot["data"], "mimeType": shot["mimeType"]},
@@ -258,13 +287,53 @@ def h_wait(a, hub, args):
         left = end - time.time()
         if left <= 0:
             break
-        time.sleep(min(0.05, left))
+        time.sleep(min(0.02, left))
     return {"ok": True, "ms": ms}
+
+
+def h_wait_for(a, hub, args):
+    """Wait until a window or a control appears (or disappears), polling UIA
+    server-side so the client saves round trips."""
+    name = str(args.get("name") or "").strip()
+    ctype = args.get("control_type")
+    state = (args.get("state") or "appear").lower()
+    if state not in ("appear", "disappear"):
+        raise RuntimeError("state must be 'appear' or 'disappear'.")
+    timeout_ms = max(0, min(30000, float(args.get("timeout_ms", 5000))))
+    poll = max(0.02, min(1.0, float(args.get("poll_ms", 120)) / 1000.0))
+    a.doing = f"waiting for {name or 'window'}"
+    t0 = time.time()
+    end = t0 + timeout_ms / 1000.0
+    label = f"'{name}'" if name else "window"
+    while True:
+        hub.registry.check(a)
+        found = False
+        ctrl = None
+        hwnd = None
+        try:
+            hwnd = _hwnd(args)
+            if name:
+                ctrl = desktop.find_control(hwnd, name, ctype)
+            found = True
+        except Exception:
+            found = False
+        ok = found if state == "appear" else not found
+        if ok:
+            out = {"ok": True, "state": state, "elapsed_ms": int((time.time() - t0) * 1000)}
+            if found and name:
+                out["element"] = desktop.describe(ctrl)
+            elif found:
+                out["window"] = {"hwnd": hwnd, "title": desktop.window_title(hwnd)}
+            return out
+        left = end - time.time()
+        if left <= 0:
+            raise RuntimeError(f"Timed out after {int(timeout_ms)} ms waiting for {label} to {state}.")
+        time.sleep(min(poll, left, 0.05))
 
 
 BATCH_OPS = {
     "open": h_open, "focus_window": h_focus_window, "ui_action": h_ui_action, "move": h_move, "click": h_click,
-    "type": h_type, "press": h_press, "scroll": h_scroll, "wait": h_wait, "say": h_say,
+    "type": h_type, "press": h_press, "scroll": h_scroll, "wait": h_wait, "wait_for": h_wait_for, "say": h_say,
 }
 
 
@@ -336,8 +405,8 @@ def h_run_plugin(a, hub, args):
 AGENT_HANDLERS = {
     "roam_windows": h_windows, "roam_ui_tree": h_ui_tree, "roam_ui_action": h_ui_action, "roam_move": h_move,
     "roam_click": h_click, "roam_type": h_type, "roam_press": h_press, "roam_scroll": h_scroll, "roam_open": h_open,
-    "roam_say": h_say, "roam_screenshot": h_screenshot, "roam_batch": h_batch, "roam_plugins": h_plugins,
-    "roam_run_plugin": h_run_plugin,
+    "roam_say": h_say, "roam_screenshot": h_screenshot, "roam_wait_for": h_wait_for, "roam_batch": h_batch,
+    "roam_plugins": h_plugins, "roam_run_plugin": h_run_plugin,
 }
 # Read-only tools keep working while an agent is paused.
 UNGATED = {"roam_windows", "roam_plugins", "roam_say"}

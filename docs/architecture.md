@@ -48,9 +48,9 @@ Example: `roam_ui_action {agent: "A", name: "Save"}`.
 5. `Registry.run(A, h_ui_action, ...)` checks pause and stop (`check`), then queues the work on A's worker and waits
    for the result, at most 120 seconds.
 6. On A's worker, `h_ui_action` runs in order:
-   - `find_control` looks for the control;
+   - `find_control` looks for the control (native UIA exact-name search first, tree walk as fallback);
    - `A.flash(rect)` highlights it;
-   - `A.glide(center)` animates the cursor and waits until it arrives;
+   - `A.glide(center)` only starts the cursor animation and returns at once;
    - `act_on_control` performs the action with InvokePattern;
    - `A.ripple()` draws the click ripple;
    - `store.log` writes to the journal.
@@ -108,8 +108,13 @@ All routes under `/api/` except `health` need the `X-FreeRoam-Token` header. All
   so it survives a hub restart; when the hub restarts, pauses are cleared and stops are kept.
 - While `killed` is true: `Registry.check()` refuses everything; `tools.call()` refuses every tool except
   `roam_agents` and `roam_journal`; `roam_control` can neither resume nor rearm; `desktop.STOP` is set so
-  `glide()` and the real-input primitives (`click`, `scroll`, `type_text`, `send_keys`) bail out mid-action;
-  `h_wait` checks the state while sleeping.
+  the real-input primitives (`click`, `scroll`, `type_text`, `send_keys`) bail out mid-action;
+  `h_wait` and `h_wait_for` check the state while sleeping.
+- Performance: the virtual cursor animation never blocks an action (`glide` returns immediately, capped at
+  0.35 s, scaled by `--speed`); `roam_ui_tree` fetches children with one `FindAllBuildCache` COM call per node
+  (falling back to `GetChildren` when a provider doesn't support it), `find_control` tries a native exact-name
+  UIA search before walking the tree; the journal keeps the chain head in memory and checks retention at most
+  once a minute; `capture` reuses one `mss` instance per worker thread; `roam_wait_for` polls server-side.
 - Hard kill: `Hub.kill_process()` logs `hub_kill`, persists the agents, removes `hub.json` and calls `os._exit(0)`.
   `/api/control {action: "kill_hub"}` and Ctrl+Alt+Shift+K engage the killswitch and schedule it 0.2 s later.
 - `Registry.check()` runs before every action tool and between the steps of `roam_batch`. The tools in `UNGATED`
@@ -139,7 +144,7 @@ from disk.
    automatically.
 2. Write the handler `def h_name(a, hub, args)`:
    - set `a.doing = "..."` (the text shown next to the cursor);
-   - before acting, move the cursor with `a.glide(x, y, speed=hub.registry.speed)`;
+   - before acting, move the cursor with `a.glide(x, y, speed=hub.registry.speed)` (it returns at once; never waits);
    - use `desktop.INPUT_LOCK` if you touch the real mouse or keyboard;
    - increment `a.actions` and write to the journal with `hub.store.log(a.name, "kind", {...})`;
    - return a dict (it becomes JSON) or `{"content": [...]}` for images.

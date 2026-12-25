@@ -34,7 +34,8 @@ Full tool reference with examples: [references/tools.md](references/tools.md).
    keyboard, one agent at a time. Always pass `hwnd` or `title` to `roam_type` and `roam_press`: if the window doesn't
    come to the front, the tool refuses to type.
 6. **Group steps.** Put several steps in one `roam_batch` (ops: `open`, `focus_window`, `ui_action`, `move`, `click`,
-   `type`, `press`, `scroll`, `wait`, `say`). The batch returns the final UIA tree.
+   `type`, `press`, `scroll`, `wait`, `wait_for`, `say`). The batch returns the final UIA tree. To wait for a dialog
+   or a control, use `roam_wait_for` (or the `wait_for` op) instead of polling `roam_ui_tree` in a loop.
 7. **Verify.** After every important action, read again with `roam_ui_tree` (`include_text: true` for labels) and
    check that the expected value or state is really there.
 8. **Communicate.** `roam_say` shows a speech bubble next to your cursor: tell the user what you are about to do.

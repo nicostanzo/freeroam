@@ -109,7 +109,10 @@ def main():
         names = {(e["type"], e["name"]) for e in tree["elements"]}
         check(("Button", "Confirm") in names, "roam_ui_tree sees the Confirm button")
 
-        # Two agents in parallel: each glides across the screen at the same time.
+        wf = b.tool("roam_wait_for", agent=a1, hwnd=hwnd, name="Confirm", timeout_ms=2000)
+        check(wf["ok"] and wf["element"]["name"] == "Confirm", "roam_wait_for finds a control")
+
+        # Two agents in parallel: each moves its cursor across the screen at the same time.
         t0 = time.time()
         done = []
         l, t, r, bt = win["rect"]
@@ -120,7 +123,7 @@ def main():
         for x in th:
             x.join()
         par = time.time() - t0
-        check(len(done) == 2, f"parallel roam_move ({par:.2f}s for two ~0.7s glides)")
+        check(len(done) == 2, f"parallel roam_move ({par:.2f}s for two moves)")
 
         r1 = b.tool("roam_ui_action", agent=a1, hwnd=hwnd, name="Message", action="set_value", value="hello from the agents")
         check(r1["ok"], f"set_value via {r1['method']}")
@@ -140,6 +143,7 @@ def main():
 
         batch = b.tool("roam_batch", agent=a2, hwnd=hwnd, steps=[
             {"op": "say", "args": {"text": "Batch: pressing Confirm"}},
+            {"op": "wait_for", "args": {"hwnd": hwnd, "name": "Confirm", "timeout_ms": 1000}},
             {"op": "ui_action", "args": {"hwnd": hwnd, "name": "Confirm"}},
             {"op": "wait", "args": {"ms": 200}},
         ])

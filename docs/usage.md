@@ -60,6 +60,7 @@ Tips:
 - Ask for **semantic** actions ("press the Save button"), not coordinates.
 - Ask the agent to **say what it is doing** (`roam_say`): you'll see its speech bubbles on screen.
 - For long jobs, ask it to group the steps in one `roam_batch`.
+- For dialogs and slow windows, ask it to wait with `roam_wait_for` instead of re-reading the tree in a loop.
 
 ## Several agents in parallel
 
@@ -91,7 +92,8 @@ every call, so nothing needs restarting.
 }
 ```
 
-- **Available ops:** `open`, `focus_window`, `ui_action`, `move`, `click`, `type`, `press`, `scroll`, `wait`, `say`.
+- **Available ops:** `open`, `focus_window`, `ui_action`, `move`, `click`, `type`, `press`, `scroll`, `wait`,
+  `wait_for`, `say`.
 - **Placeholders:** `{{name}}` is replaced with `params.name` from `roam_run_plugin`. The value is inserted as
   JSON-escaped text.
 - **Window titles:** they depend on the Windows language ("Notepad" in English, "Blocco note" in Italian). That's

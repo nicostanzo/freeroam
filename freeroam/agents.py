@@ -67,22 +67,14 @@ class Agent:
         return self._dur > 0 and now - self._t0 < self._dur
 
     def glide(self, x, y, speed=1.0):
-        """Move the virtual cursor (never the real mouse) and wait until it arrives.
-        A pause, stop or the killswitch cuts the glide short."""
+        """Move the virtual cursor (never the real mouse). Returns at once: the
+        overlay animates the cursor while the action runs in parallel. A pause,
+        stop or the killswitch is checked by the registry before every action."""
         now = time.time()
         cur = self.position(now)
         dist = math.hypot(x - cur[0], y - cur[1])
-        dur = max(0.12, min(0.75, 0.12 + dist / 2600.0)) * max(0.1, speed)
+        dur = max(0.05, min(0.35, 0.06 + dist / 5000.0)) * max(0.1, speed)
         self._from, self._to, self._t0, self._dur = cur, (int(x), int(y)), now, dur
-        end = now + dur
-        while True:
-            if self.is_blocked and self.is_blocked():
-                self._dur = 0.0
-                raise AgentBlocked("Action interrupted: pause, stop or killswitch.")
-            left = end - time.time()
-            if left <= 0:
-                return
-            time.sleep(min(0.03, left))
 
     def ripple(self, x=None, y=None):
         if x is None:

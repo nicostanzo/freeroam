@@ -85,7 +85,7 @@ New-Item -ItemType Junction -Path "$env:USERPROFILE\.gemini\config\skills\freero
 ### 4.3 Reload and check
 
 1. Restart Antigravity, or reload the MCP servers from **… → MCP Servers**.
-2. In the server list, **freeroam** must show **18 tools**, all starting with `roam_`.
+2. In the server list, **freeroam** must show **19 tools**, all starting with `roam_`.
 3. Tell an agent:
 
    > Join FreeRoam as "Gemini-Test", tell me which windows are open, and point your cursor at the close button of

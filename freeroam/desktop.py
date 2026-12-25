@@ -14,9 +14,49 @@ import time
 from ctypes import wintypes
 
 import uiautomation as auto  # noqa: F401  (import sets DPI awareness first)
+from uiautomation import uiautomation as _uia
 import win32con
 import win32gui
 import win32process
+
+_UIA_TLS = threading.local()
+
+
+def _uia_client():
+    return _uia._AutomationClient.instance()
+
+
+def _cache_request(ac):
+    """Per-thread UIA CacheRequest: Name, ControlType and rect fetched in one go."""
+    req = getattr(_UIA_TLS, "cache_request", None)
+    if req is None:
+        req = ac.IUIAutomation.CreateCacheRequest()
+        for pid in (auto.PropertyId.NameProperty, auto.PropertyId.ControlTypeProperty,
+                    auto.PropertyId.BoundingRectangleProperty):
+            req.AddProperty(pid)
+        _UIA_TLS.cache_request = req
+    return req
+
+
+def _cached_children(el):
+    """Direct children of an IUIAutomationElement in one COM call, or None if the
+    provider doesn't support FindAllBuildCache."""
+    try:
+        ac = _uia_client()
+        arr = el.FindAllBuildCache(2, ac.IUIAutomation.ControlViewCondition, _cache_request(ac))
+        return [arr.GetElement(i) for i in range(arr.Length)]
+    except Exception:
+        return None
+
+
+def _live_children(el):
+    try:
+        ctrl = auto.Control.CreateControlFromElement(el)
+        if ctrl is None:
+            return []
+        return [child.Element for child in ctrl.GetChildren()]
+    except Exception:
+        return []
 
 user32 = ctypes.windll.user32
 
@@ -147,8 +187,12 @@ def focus_window(hwnd):
                 user32.BringWindowToTop(hwnd)
             finally:
                 user32.AttachThreadInput(me, fg_tid, False)
-        time.sleep(0.08)
+        time.sleep(0.03)
     return {"focused": hwnd, "title": win32gui.GetWindowText(hwnd), "foreground": user32.GetForegroundWindow() == hwnd}
+
+
+def is_foreground(hwnd):
+    return user32.GetForegroundWindow() == int(hwnd)
 
 
 def window_title(hwnd):
@@ -172,7 +216,10 @@ def _rect(ctrl):
 
 def ui_tree(hwnd, max_depth=6, max_items=80, include_text=False):
     """Compact list of interactive controls. Returns (result, controls) where
-    controls maps element id -> live UIA control (valid on this thread)."""
+    controls maps element id -> live UIA control (valid on this thread).
+    Children are fetched with FindAllBuildCache (one COM call per node) and the
+    cached properties are used; providers that don't support it fall back to
+    the classic GetChildren walk."""
     max_depth = max(1, min(12, int(max_depth)))
     max_items = max(10, min(300, int(max_items)))
     root = auto.ControlFromHandle(hwnd)
@@ -180,43 +227,90 @@ def ui_tree(hwnd, max_depth=6, max_items=80, include_text=False):
         raise RuntimeError(f"UIA cannot attach to hwnd {hwnd}.")
     items, controls = [], {}
 
-    def walk(ctrl, depth):
+    def walk(el, depth):
         if depth > max_depth or len(items) >= max_items:
             return
-        ctype = INTERACTIVE_TYPES.get(ctrl.ControlTypeName)
-        name = (ctrl.Name or "").strip()
+        ctrl = None
+        try:
+            ctype_name = auto.ControlTypeNames.get(el.CachedControlType, "")
+            name = (el.CachedName or "").strip()
+            r = el.CachedBoundingRectangle
+            l, t, rr, b = r.left, r.top, r.right, r.bottom
+        except Exception:
+            ctrl = auto.Control.CreateControlFromElement(el)
+            if ctrl is None:
+                return
+            ctype_name = ctrl.ControlTypeName
+            name = (ctrl.Name or "").strip()
+            r = ctrl.BoundingRectangle
+            l, t, rr, b = r.left, r.top, r.right, r.bottom
+        ctype = INTERACTIVE_TYPES.get(ctype_name)
         if ctype and (ctype != "Text" or (include_text and name)) and (name or ctype in VALUE_TYPES):
-            rect = ctrl.BoundingRectangle
-            if rect.width() > 0 and rect.height() > 0:
+            if rr - l > 0 and b - t > 0:
                 eid = len(items) + 1
-                entry = {"id": eid, "type": ctype, "name": name[:100], "rect": [rect.left, rect.top, rect.right, rect.bottom]}
+                entry = {"id": eid, "type": ctype, "name": name[:100], "rect": [l, t, rr, b]}
                 if ctype in VALUE_TYPES:
                     try:
+                        if ctrl is None:
+                            ctrl = auto.Control.CreateControlFromElement(el)
                         val = (ctrl.GetValuePattern().Value or "").strip()
                         if val:
                             entry["value"] = val[:120]
                     except Exception:
                         pass
                 items.append(entry)
-                controls[eid] = ctrl
-        if len(items) >= max_items:
+                if ctrl is None:
+                    ctrl = auto.Control.CreateControlFromElement(el)
+                if ctrl is not None:
+                    controls[eid] = ctrl
+        if len(items) >= max_items or depth >= max_depth:
             return
-        try:
-            for child in ctrl.GetChildren():
-                walk(child, depth + 1)
-                if len(items) >= max_items:
-                    break
-        except Exception:
-            pass
+        kids = _cached_children(el)
+        if kids is None:
+            kids = _live_children(el)
+        for child_el in kids:
+            walk(child_el, depth + 1)
+            if len(items) >= max_items:
+                break
 
-    walk(root, 0)
+    walk(root.Element, 0)
     return {"hwnd": hwnd, "title": window_title(hwnd), "count": len(items), "elements": items}, controls
 
 
+def _find_exact(hwnd, name, ctype_needle):
+    """Exact (case-insensitive) name match through a native UIA property search:
+    one COM call instead of walking the tree node by node."""
+    needle = (name or "").strip().lower()
+    if not needle:
+        return None
+    try:
+        ac = _uia_client()
+        cond = ac.IUIAutomation.CreatePropertyConditionEx(auto.PropertyId.NameProperty, (name or "").strip(), 1)
+        root = auto.ControlFromHandle(hwnd)
+        if not root:
+            return None
+        arr = root.Element.FindAll(4, cond)
+        for i in range(arr.Length):
+            ctrl = auto.Control.CreateControlFromElement(arr.GetElement(i))
+            if ctrl is None:
+                continue
+            ctype = INTERACTIVE_TYPES.get(ctrl.ControlTypeName, ctrl.ControlTypeName)
+            if ctype_needle and ctype_needle not in ctype.lower():
+                continue
+            if (ctrl.Name or "").strip().lower() == needle:
+                return ctrl
+    except Exception:
+        return None
+    return None
+
+
 def find_control(hwnd, name, control_type=None, max_depth=10):
-    root = auto.ControlFromHandle(hwnd)
     needle = (name or "").strip().lower()
     ctype_needle = (control_type or "").strip().lower()
+    found = _find_exact(hwnd, name, ctype_needle)
+    if found is not None:
+        return found
+    root = auto.ControlFromHandle(hwnd)
     exact, partial = None, None
 
     def walk(ctrl, depth):
@@ -353,13 +447,13 @@ def click(x, y, button="left", count=1, restore=True):
         _check_stop()
         saved = real_cursor()
         user32.SetCursorPos(int(x), int(y))
-        time.sleep(0.02)
+        time.sleep(0.01)
         for _ in range(max(1, min(3, int(count)))):
             _check_stop()
             _send(_mouse(down), _mouse(up))
-            time.sleep(0.04)
+            time.sleep(0.02)
         if restore:
-            time.sleep(0.05)
+            time.sleep(0.02)
             user32.SetCursorPos(*saved)
 
 
@@ -372,7 +466,7 @@ def scroll(dy, x=None, y=None):
         # positive dy = down; one wheel notch is 120
         notches = int(round(-float(dy) / 100.0)) or (-1 if dy > 0 else 1)
         _send(_mouse(0x0800, notches * 120))
-        time.sleep(0.05)
+        time.sleep(0.015)
         if x is not None and y is not None:
             user32.SetCursorPos(*saved)
 
@@ -427,7 +521,7 @@ def send_keys(chord):
         downs = [_key(vk=k, flags=0x0001 if k in EXTENDED else 0) for k in keys]
         ups = [_key(vk=k, flags=(0x0001 if k in EXTENDED else 0) | 0x0002) for k in reversed(keys)]
         _send(*downs, *ups)
-        time.sleep(0.03)
+        time.sleep(0.01)
 
 
 # ---------------------------------------------------------------- open & capture
@@ -459,14 +553,17 @@ def capture(rect=None, max_side=1280, quality=75):
     import mss
     from PIL import Image
 
-    with mss.mss() as sct:
-        if rect is None:
-            mon = sct.monitors[0]
-            box = {"left": mon["left"], "top": mon["top"], "width": mon["width"], "height": mon["height"]}
-        else:
-            l, t, r, b = rect
-            box = {"left": l, "top": t, "width": max(1, r - l), "height": max(1, b - t)}
-        shot = sct.grab(box)
+    sct = getattr(_UIA_TLS, "mss", None)
+    if sct is None:
+        sct = mss.mss()
+        _UIA_TLS.mss = sct
+    if rect is None:
+        mon = sct.monitors[0]
+        box = {"left": mon["left"], "top": mon["top"], "width": mon["width"], "height": mon["height"]}
+    else:
+        l, t, r, b = rect
+        box = {"left": l, "top": t, "width": max(1, r - l), "height": max(1, b - t)}
+    shot = sct.grab(box)
     img = Image.frombytes("RGB", shot.size, shot.bgra, "raw", "BGRX")
     k = min(1.0, float(max_side) / max(img.width, img.height))
     if k < 1.0:

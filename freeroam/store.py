@@ -59,6 +59,8 @@ class Store:
     def __init__(self, path, retention_days=None, detail_mode=None):
         self._lock = threading.Lock()
         self._purging = False
+        self._head = None  # (last_hash, last_id) cache; None = read from the database
+        self._purge_checked = 0.0
         if retention_days is None:
             raw = os.environ.get("FREEROAM_RETENTION_DAYS", "30").strip()
             try:
@@ -199,6 +201,7 @@ class Store:
 
     def _scrub_locked(self):
         """Rebuild the database file and empty the WAL so erased/minimized text is gone from disk."""
+        self._head = None
         try:
             self._db.execute("VACUUM")
             self._db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
@@ -218,6 +221,15 @@ class Store:
     def _last_hash_locked(self):
         row = self._db.execute("SELECT hash FROM journal WHERE hash IS NOT NULL ORDER BY id DESC LIMIT 1").fetchone()
         return row[0] if row else self._anchor_locked()
+
+    def _head_locked(self):
+        """(last_hash, last_id) from memory, loaded from the database once."""
+        if self._head is None:
+            row = self._db.execute(
+                "SELECT hash, id FROM journal WHERE hash IS NOT NULL ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+            self._head = (row[0], row[1]) if row else (self._anchor_locked(), 0)
+        return self._head
 
     def _trim_prefix_locked(self, cutoff_id):
         """Delete journal rows with id <= cutoff_id, keeping the chain verifiable."""
@@ -249,7 +261,7 @@ class Store:
             self._db.execute("BEGIN IMMEDIATE")
             try:
                 ts = time.time()
-                prev = self._last_hash_locked()
+                prev, _ = self._head_locked()
                 cur = self._db.execute(
                     "INSERT INTO journal(ts, agent, kind, detail, prev_hash) VALUES(?,?,?,?,?)",
                     (ts, agent, kind, detail_json, prev),
@@ -257,12 +269,13 @@ class Store:
                 rid = cur.lastrowid
                 h = self._row_hash(rid, ts, agent, kind, detail_json, prev)
                 self._db.execute("UPDATE journal SET hash=? WHERE id=?", (h, rid))
-                max_id = self._db.execute("SELECT MAX(id) FROM journal").fetchone()[0]
-                if max_id > MAX_ROWS:
-                    self._trim_prefix_locked(max_id - MAX_ROWS)
+                if rid > MAX_ROWS:
+                    self._trim_prefix_locked(rid - MAX_ROWS)
                 self._db.execute("COMMIT")
+                self._head = (h, rid)
             except Exception:
                 self._db.execute("ROLLBACK")
+                self._head = None
                 raise
         if not _skip_maintenance:
             self._maybe_purge()
@@ -309,6 +322,7 @@ class Store:
                     self._set_meta_locked("audit_anchor", last[0])
                 self._set_meta_locked("last_purge_ts", time.time())
                 self._db.execute("COMMIT")
+                self._head = None
             except Exception:
                 self._db.execute("ROLLBACK")
                 raise
@@ -319,11 +333,15 @@ class Store:
     def _maybe_purge(self):
         if self.retention_days <= 0 or self._purging:
             return
+        now = time.time()
+        if now - self._purge_checked < 60:
+            return
+        self._purge_checked = now
         try:
             last = float(self.get_meta("last_purge_ts") or 0)
         except ValueError:
             last = 0.0
-        if time.time() - last < 3600:
+        if now - last < 3600:
             return
         self._purging = True
         try:

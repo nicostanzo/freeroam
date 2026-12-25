@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Speed: the virtual cursor no longer blocks actions (`glide` starts the animation and returns; 0.05–0.35 s),
+  `roam_type`/`roam_press` glide outside `INPUT_LOCK` and re-check the foreground inside it, real-input sleeps
+  shortened (real click ~50 ms, was ~110 ms), `roam_open` waits 0.1 s instead of 0.4 s.
+- New tool `roam_wait_for` (also batch op `wait_for`): waits server-side until a window or control appears or
+  disappears, with timeout; saves `roam_ui_tree` polling loops.
+- Faster UIA: `roam_ui_tree` fetches children with `FindAllBuildCache` (per-provider fallback), `find_control`
+  tries a native exact-name UIA search first; `roam_screenshot` reuses `mss` per thread and accepts `max_side`
+  and `quality`; the journal keeps its hash-chain head in memory and throttles retention checks to once a minute.
 - Dashboard: new **Stop all** button (user-only stop of every agent, with confirmation; disabled while the
   killswitch is engaged). Stopped agents can be resumed only by the user.
 - Privacy-minded activity logging (GDPR): journal rows are hash-chained (SHA-256, `prev_hash`/`hash`),

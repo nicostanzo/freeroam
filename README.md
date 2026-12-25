@@ -90,6 +90,7 @@ python -m freeroam serve --speed 0.6   # in the foreground, faster animations
 | `roam_move`, `roam_say` | point at a spot, show a speech bubble next to the cursor |
 | `roam_click`, `roam_type`, `roam_press`, `roam_scroll` | serialized real input |
 | `roam_open` | known folders, files, URLs, apps |
+| `roam_wait_for` | wait until a window or control appears/disappears, without polling from the client |
 | `roam_batch`, `roam_plugins`, `roam_run_plugin` | several steps in one round trip; JSON workflows in `hub/plugins` with `{{parameters}}` |
 | `roam_screenshot` | fallback only, preferably of a single window |
 | `roam_agents`, `roam_control`, `roam_journal` | management: list, pause, resume, stop, remove, rename, color, history |

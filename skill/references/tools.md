@@ -31,10 +31,21 @@ Returns `{ "hwnd", "title", "count", "elements": [ { "id", "type", "name", "rect
 - The `id`s stay valid until the same agent's next `roam_ui_tree`.
 
 ### `roam_screenshot` (fallback)
-`{ "agent": "...", "title": "Paint" }`. Without a window it captures the whole desktop.
+`{ "agent": "...", "title": "Paint", "max_side": 1280, "quality": 75 }`. Without a window it captures the whole desktop.
+`max_side` (320–3840) and `quality` (20–95) are optional.
 
-Returns a JPEG (longest side at most 1280 px) plus `{ "rect", "scale" }`. To convert image coordinates to screen
+Returns a JPEG (longest side at most `max_side` px) plus `{ "rect", "scale" }`. To convert image coordinates to screen
 pixels: `x = rect[0] + x_img / scale`.
+
+### `roam_wait_for`
+```json
+{ "agent": "Gemini-Mail", "title": "Settings", "name": "Save", "control_type": "Button", "state": "appear",
+  "timeout_ms": 5000, "poll_ms": 120 }
+```
+Waits until a control (or, without `name`, a window) appears (`state: "appear"`, default) or disappears
+(`"disappear"`). Polls UIA on the hub, so you don't spend round trips on `roam_ui_tree` loops. Returns
+`{ "ok", "state", "elapsed_ms", "element"? | "window"? }`; on timeout it fails with an error. A pause, stop or
+killswitch interrupts it.
 
 ## Acting
 
@@ -105,11 +116,13 @@ Instead of `title` you can pass `x` and `y`.
   "continue_on_error": false
 }
 ```
-Each step's `args` are those of the tool with the same name; `wait` uses `ms`, at most 10000.
+Each step's `args` are those of the tool with the same name; `wait` uses `ms`, at most 10000; `wait_for` uses the
+arguments of `roam_wait_for` (`name`, `control_type`, `state`, `timeout_ms`, `poll_ms`).
 
 - The batch stops at the first error, unless `continue_on_error` is set.
 - A pause or stop takes effect between steps.
 - At the end it returns the UIA tree of the window given by `hwnd` or `title`.
+- The cursor animation never delays the steps: actions run immediately while the cursor flies.
 
 ### `roam_plugins` / `roam_run_plugin`
 `{ "agent": "...", "id": "quick-note", "params": { "text": "buy milk", "window": "Notepad" } }`. The `{{text}}` and
