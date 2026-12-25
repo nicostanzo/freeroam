@@ -1,48 +1,92 @@
-# FreeRoam
+<div align="center">
 
-A local hub for Windows where **several agents work on the desktop together, each with its own colored cursor on
-screen**. The agents are **Antigravity's** (or any MCP client's): no external API keys, no model connected to the hub.
+<!-- Header Banner -->
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0d1117,50:161b22,100:00f5d4&height=210&section=header&text=FreeRoam&fontSize=64&fontColor=e6edf3&animation=fadeIn&fontAlignY=38&desc=Multi-Agent%20Windows%20Desktop%20Control%20over%20MCP&descAlignY=60&descSize=19" width="100%" />
 
-The idea comes from [Pi Roam](https://pi.dev/roam): one server per person on their own machine, one worker per
-session, durable state, a live dashboard and plugins. Here it is applied to the Windows desktop.
+<!-- Typing SVG -->
+<a href="https://github.com/nicostanzo/freeroam">
+  <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=18&duration=2800&pause=1200&color=00F5D4&center=true&vCenter=true&width=700&lines=Multiple+AI+agents%2C+each+with+its+own+colored+cursor;Parallel+UIA+actions+with+serialized+mouse+%26+keyboard;Local-first+%E2%80%A2+Zero+API+keys+%E2%80%A2+Built+for+Windows" alt="Typing SVG" />
+</a>
 
-```text
-Antigravity (one or more agents)
-   │  MCP stdio
-   ▼
-mcp/mcp-server.js        bridge: forwards the tools to the hub and starts it if it isn't running
-   │  HTTP 127.0.0.1:3857 (token + Host check)
-   ▼
-python -m freeroam       hub: one process per user
-   ├─ agents             one worker thread per agent (UIA in parallel), pause/stop state
-   ├─ overlay            transparent, always-on-top window that lets clicks through: draws the cursors
-   ├─ desktop            UIA (pywin32 + uiautomation), SendInput, per-window capture
-   ├─ input lock         real mouse and keyboard serialized between agents; the user's mouse goes back where it was
-   ├─ journal            SQLite (data/state.db): agents and actions
-   └─ dashboard          http://127.0.0.1:3857: live map of the cursors, agents, journal, pause
+<br/>
+
+![Python](https://img.shields.io/badge/Python-3.10+-0d1117?style=for-the-badge&logo=python&logoColor=00f5d4)
+![Node](https://img.shields.io/badge/Node.js-18+-0d1117?style=for-the-badge&logo=node.js&logoColor=3fb950)
+![Windows](https://img.shields.io/badge/Windows-UIA%20%2B%20SendInput-0d1117?style=for-the-badge&logo=windows&logoColor=00bbf9)
+![MCP](https://img.shields.io/badge/Protocol-MCP-0d1117?style=for-the-badge&color=00f5d4)
+![Local First](https://img.shields.io/badge/API%20Keys-None-0d1117?style=for-the-badge&color=3fb950)
+
+<br/>
+
+<p>
+  <b>A local hub for Windows where several AI agents work on the desktop together — each with its own colored cursor on screen.</b><br/>
+  No external API keys. No model connected to the hub. Just Antigravity (or any MCP client) driving Windows natively.
+</p>
+
+<p>
+  <a href="#-quick-setup-antigravity">Quick Setup</a> •
+  <a href="#-architecture">Architecture</a> •
+  <a href="#-usage">Usage</a> •
+  <a href="#-mcp-tools">MCP Tools</a> •
+  <a href="docs/setup.md">Docs</a>
+</p>
+
+</div>
+
+> Inspired by [Pi Roam](https://pi.dev/roam): one server per person on their own machine, one worker per session, durable state, a live dashboard and plugins — applied to the Windows desktop.
+
+---
+
+## ⚡ Architecture
+
+```mermaid
+flowchart TB
+    AG["Antigravity / Any MCP Client\n(one or more agents)"]
+    MCP["mcp/mcp-server.js\nStdio bridge • auto-starts hub"]
+    HUB["python -m freeroam\nLocal HTTP Hub • 127.0.0.1:3857\n(token + Host check)"]
+
+    AG -- "MCP stdio" --> MCP
+    MCP -- "HTTP + token" --> HUB
+
+    subgraph Core ["Hub Internals (one process per user)"]
+        direction LR
+        A["agents.py\n1 worker thread / agent\nUIA in parallel"]
+        O["overlay.py\nTransparent click-through\ncolored cursors"]
+        D["desktop.py\nUIA • SendInput\nper-window capture"]
+        L["INPUT_LOCK\nSerialized mouse & keys\nrestores user cursor"]
+        S["store.py\nSQLite (data/state.db)\nhash-chained journal"]
+        UI["dashboard.html\nLive map, pause,\nkillswitch & audit"]
+    end
+
+    HUB --> Core
 ```
 
-## How the parallelism works
+---
 
-- **Virtual cursors:** every agent has its own cursor, drawn by the overlay. They all move at once and never touch
-  the real mouse.
-- **UIA actions** (`invoke`, `set_value`, `focus`): they don't use the real mouse, so several agents really act in
-  parallel, even on different windows.
-- **Real input** (clicks, typing, scrolling): goes through one shared lock, so two agents never mix up their
-  keystrokes. After a click the user's mouse goes back where it was.
+## 🧩 How the parallelism works
 
-## Documentation
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h4>&#x1F5B1;&#xFE0F; Virtual cursors</h4>
+      Every agent gets its own colored cursor drawn by the transparent overlay. They all glide smoothly at once without ever touching your real mouse.
+    </td>
+    <td width="33%" valign="top">
+      <h4>&#x26A1; Parallel UIA actions</h4>
+      Semantic actions (<code>invoke</code>, <code>set_value</code>, <code>focus</code>) bypass the real mouse completely, so multiple agents genuinely act in parallel — even across different windows.
+    </td>
+    <td width="33%" valign="top">
+      <h4>&#x1F512; Serialized real input</h4>
+      Clicks, typing, and scrolling share one lock (<code>INPUT_LOCK</code>) so agents never mix up keystrokes. After a click, your real mouse returns to where it was.
+    </td>
+  </tr>
+</table>
 
-| For | Read |
-| --- | --- |
-| Whoever installs it (Antigravity, Claude Code, Cursor, VS Code, Gemini CLI, Codex…) | [docs/setup.md](docs/setup.md): step by step |
-| Everyday users | [docs/usage.md](docs/usage.md): commands, dashboard, prompts, plugins |
-| An AI agent using the tools | [skill/SKILL.md](skill/SKILL.md) and [skill/references/tools.md](skill/references/tools.md) |
-| Privacy, activity log and GDPR rights | [docs/privacy.md](docs/privacy.md) |
-| Whoever changes the code (person or AI) | [AGENTS.md](AGENTS.md) and [docs/architecture.md](docs/architecture.md) |
-| What changed | [CHANGELOG.md](CHANGELOG.md) |
+---
 
-## Quick setup (Antigravity)
+## 🚀 Quick setup (Antigravity)
+
+**Requirements:** Python `3.10+` and Node.js `18+` on Windows. The hub auto-starts on the first tool call.
 
 ```powershell
 git clone https://github.com/nicostanzo/freeroam.git D:\freeroam
@@ -50,59 +94,100 @@ pip install -r D:\freeroam\requirements.txt
 New-Item -ItemType Junction -Path "$env:USERPROFILE\.gemini\config\skills\freeroam" -Target "D:\freeroam\skill"
 ```
 
-Then add the server to `%USERPROFILE%\.gemini\config\mcp_config.json` and reload the MCP servers:
+Add the server to `%USERPROFILE%\.gemini\config\mcp_config.json` and reload your MCP servers:
 
 ```json
-"freeroam": { "command": "C:\\Program Files\\nodejs\\node.exe", "args": ["D:\\freeroam\\mcp\\mcp-server.js"] }
+"freeroam": {
+  "command": "C:\\Program Files\\nodejs\\node.exe",
+  "args": ["D:\\freeroam\\mcp\\mcp-server.js"]
+}
 ```
 
-You need Python 3.10 or later and Node 18 or later. The hub starts by itself on the first call. Details, other clients
-and troubleshooting are in [docs/setup.md](docs/setup.md).
+> [!TIP]
+> Step-by-step instructions for Claude Code, Cursor, VS Code, Gemini CLI, Codex, and troubleshooting live in **[docs/setup.md](docs/setup.md)**.
 
-## Usage
+---
+
+## 🎮 Usage
 
 ```powershell
-python -m freeroam start       # hub in the background (the MCP bridge also starts it by itself)
-python -m freeroam dashboard   # opens the dashboard
-python -m freeroam demo        # 3 simulated agents on your real windows (hover only, no clicks)
-python -m freeroam status
-python -m freeroam audit       # verify the journal hash chain
-python -m freeroam export --out freeroam-export.json   # access/portability export
-python -m freeroam erase --agent NAME --yes             # right to erasure (omit --agent: everything)
-python -m freeroam purge       # purge rows older than FREEROAM_RETENTION_DAYS (default 30)
-python -m freeroam stop
-python -m freeroam serve --speed 0.6   # in the foreground, faster animations
+python -m freeroam start       # start hub in the background (auto-started by MCP bridge too)
+python -m freeroam dashboard   # open live dashboard at http://127.0.0.1:3857
+python -m freeroam demo        # launch 3 simulated agents on real windows (hover only)
+python -m freeroam status      # inspect health and active agents
+python -m freeroam stop        # stop the hub cleanly
+python -m freeroam serve --speed 0.6   # foreground mode with faster cursor animations
 ```
 
-- **Ctrl+Alt+P** pauses or resumes all agents (emergency brake).
-- **Ctrl+Alt+K** engages the killswitch: every agent is frozen immediately (in-flight actions are interrupted) and nothing can re-arm it over MCP; it survives a hub restart. **Ctrl+Alt+Shift+K** also kills the hub process at once. Both are on the dashboard too; only "Rearm" clears the killswitch.
-- From Antigravity you can say for example: *"Join as Gemini-Research and open the network settings"*,
-  *"Show me the active agents"*, or *"Pause Gemini-Mail"*.
-- End-to-end test: `python tests/smoke_mcp.py` opens a test window and two agents work on it in parallel.
+**Privacy & audit commands:**
 
-## MCP tools
+```powershell
+python -m freeroam audit                               # verify the journal hash chain
+python -m freeroam export --out freeroam-export.json   # export all local data (JSON)
+python -m freeroam erase --agent NAME --yes            # erase one agent (omit --agent for all)
+python -m freeroam purge                               # purge rows older than retention days
+```
 
-| Tool | What it does |
+### Emergency safety controls
+
+| Shortcut | Action |
 | --- | --- |
-| `roam_join` | join as an agent (name and color) and get your own cursor |
-| `roam_windows`, `roam_ui_tree` | observation without pixels (windows, UIA tree with ids) |
-| `roam_ui_action` | `invoke` / `set_value` / `focus` / `click` / `hover` by id or name |
-| `roam_move`, `roam_say` | point at a spot, show a speech bubble next to the cursor |
-| `roam_click`, `roam_type`, `roam_press`, `roam_scroll` | serialized real input |
-| `roam_open` | known folders, files, URLs, apps |
-| `roam_wait_for` | wait until a window or control appears/disappears, without polling from the client |
-| `roam_batch`, `roam_plugins`, `roam_run_plugin` | several steps in one round trip; JSON workflows in `hub/plugins` with `{{parameters}}` |
-| `roam_screenshot` | fallback only, preferably of a single window |
-| `roam_agents`, `roam_control`, `roam_journal` | management: list, pause, resume, stop, remove, rename, color, history |
+| `Ctrl+Alt+P` | Pause or resume all agents (emergency brake) |
+| `Ctrl+Alt+K` | **Killswitch** — freezes every agent immediately, interrupts in-flight actions, survives restarts |
+| `Ctrl+Alt+Shift+K` | Engages the killswitch **and** terminates the hub process immediately |
 
-## Layout
+> [!WARNING]
+> Once the killswitch is engaged, MCP calls cannot re-arm it. Only clicking **Rearm** on the local dashboard clears it.
+
+**Example prompts:**
+- *"Join as Gemini-Research and open the network settings"*
+- *"Show me the active agents"*
+- *"Pause Gemini-Mail"*
+
+**End-to-end smoke test:** `python tests/smoke_mcp.py` opens a test window and runs two agents against it in parallel.
+
+---
+
+## 🛠️ MCP tools
+
+| Tool | Purpose |
+| --- | --- |
+| `roam_join` | Join as an agent (name and `#RRGGBB` color) and get your own cursor |
+| `roam_windows`, `roam_ui_tree` | Observe windows and UIA controls with numeric IDs (zero screenshots) |
+| `roam_ui_action` | Run `invoke` / `set_value` / `focus` / `click` / `hover` by ID or name |
+| `roam_move`, `roam_say` | Glide your virtual cursor and show a speech bubble next to it |
+| `roam_click`, `roam_type`, `roam_press`, `roam_scroll` | Serialized real mouse and keyboard input |
+| `roam_open` | Open known folders, files, URLs, or apps |
+| `roam_wait_for` | Wait server-side until a window or control appears/disappears |
+| `roam_batch`, `roam_plugins`, `roam_run_plugin` | Run multi-step sequences or JSON workflows in `hub/plugins` with `{{params}}` |
+| `roam_screenshot` | Fallback visual capture (preferably scoped to a single window) |
+| `roam_agents`, `roam_control`, `roam_journal` | List, pause, resume, stop, remove, rename, recolor, and inspect history |
+
+---
+
+## 📚 Documentation
+
+| Who | Guide |
+| --- | --- |
+| Installing (Antigravity, Claude Code, Cursor, VS Code, Gemini CLI, Codex…) | [docs/setup.md](docs/setup.md) |
+| Everyday usage (commands, dashboard, prompts, plugins) | [docs/usage.md](docs/usage.md) |
+| AI agents using the tools | [skill/SKILL.md](skill/SKILL.md) • [skill/references/tools.md](skill/references/tools.md) |
+| Privacy, activity log & GDPR rights | [docs/privacy.md](docs/privacy.md) |
+| Contributors & architecture | [AGENTS.md](AGENTS.md) • [docs/architecture.md](docs/architecture.md) |
+| Release history | [CHANGELOG.md](CHANGELOG.md) |
+
+---
+
+## 📁 Project layout
 
 ```text
-freeroam/        Python hub: hub.py (API + dashboard), agents.py, overlay.py, desktop.py, tools.py, store.py
-mcp/             mcp-server.js (stdio bridge to the hub)
-hub/plugins/     JSON workflows
-skill/           the skill for agents: SKILL.md and references/tools.md
+freeroam/        Python hub (hub.py, agents.py, overlay.py, desktop.py, tools.py, store.py)
+mcp/             mcp-server.js (stdio bridge to the local HTTP hub)
+hub/plugins/     JSON multi-step workflows
+skill/           Agent skill (SKILL.md + references/tools.md)
 docs/            setup.md, usage.md, architecture.md, privacy.md
-tests/           end-to-end smoke test and test window
-data/            local state (git-ignored): state.db, hub.json (port and token), hub.log
+tests/           smoke_mcp.py, test_privacy.py, fixture_form.ps1
+data/            Local runtime state (git-ignored: state.db, hub.json, hub.log)
 ```
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0d1117,50:161b22,100:00f5d4&height=100&section=footer" width="100%" />
