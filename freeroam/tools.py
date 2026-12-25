@@ -204,15 +204,20 @@ def _require_foreground(hwnd):
                            "(they would land in another window). Use roam_ui_action set_value.")
 
 
-def h_type(a, hub, args):
-    txt = str(args.get("text", ""))
-    a.doing = f"typing \"{txt[:20]}\""
+def _focused_send(a, hub, args, sender, payload):
+    """Focus the window, glide outside INPUT_LOCK, re-check the foreground, send."""
     with desktop.INPUT_LOCK:
         hwnd = _focus(a, hub, args)
     _point(a, hub)
     with desktop.INPUT_LOCK:
         _require_foreground(hwnd)
-        desktop.type_text(txt)
+        sender(payload)
+
+
+def h_type(a, hub, args):
+    txt = str(args.get("text", ""))
+    a.doing = f"typing \"{txt[:20]}\""
+    _focused_send(a, hub, args, desktop.type_text, txt)
     a.actions += 1
     hub.store.log(a.name, "type", {"length": len(txt)})
     return {"ok": True, "typed": len(txt)}
@@ -221,12 +226,7 @@ def h_type(a, hub, args):
 def h_press(a, hub, args):
     keys = str(args.get("keys", "")).strip()
     a.doing = f"pressing {keys}"
-    with desktop.INPUT_LOCK:
-        hwnd = _focus(a, hub, args)
-    _point(a, hub)
-    with desktop.INPUT_LOCK:
-        _require_foreground(hwnd)
-        desktop.send_keys(keys)
+    _focused_send(a, hub, args, desktop.send_keys, keys)
     a.actions += 1
     hub.store.log(a.name, "press", {"keys": keys})
     return {"ok": True, "pressed": keys}

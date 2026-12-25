@@ -245,27 +245,23 @@ class Registry:
             if self.killed and action in ("resume", "start"):
                 raise RuntimeError("KILLSWITCH is engaged: only 'rearm' clears it (from the dashboard).")
             if target in (None, "", "all", "*"):
-                if action == "pause":
-                    if source == "user":
-                        self.global_pause = True
-                    for a in self.agents.values():
-                        if a.status == "active":
-                            a.status = "paused"
-                            a.locked_by_user = a.locked_by_user or source == "user"
-                elif action == "resume":
-                    if source == "user":
-                        self.global_pause = False
-                    for a in self.agents.values():
-                        if a.status == "paused" and (source == "user" or not a.locked_by_user):
-                            a.status = "active"
-                            a.locked_by_user = False
-                elif action == "stop":
-                    for a in self.agents.values():
-                        a.status = "stopped"
-                        a.locked_by_user = a.locked_by_user or source == "user"
-                else:
+                if action not in ("pause", "resume", "stop"):
                     raise RuntimeError(f"Action '{action}' is not valid for all agents.")
+                if action == "pause" and source == "user":
+                    self.global_pause = True
+                elif action == "resume" and source == "user":
+                    self.global_pause = False
                 targets = list(self.agents.values())
+                for a in targets:
+                    if action == "pause" and a.status != "active":
+                        continue
+                    if action == "resume" and (a.status != "paused" or a.locked_by_user and source != "user"):
+                        continue
+                    if action == "resume":
+                        a.locked_by_user = False
+                    elif source == "user":
+                        a.locked_by_user = True
+                    a.status = {"pause": "paused", "resume": "active", "stop": "stopped"}[action]
             else:
                 a = self.agents.get(target)
                 if not a:

@@ -110,10 +110,6 @@ def virtual_screen():
 # ---------------------------------------------------------------- windows
 
 
-def own_pid_windows():
-    return os.getpid()
-
-
 def find_hwnd(hwnd=None, title=None):
     if hwnd:
         h = int(hwnd)

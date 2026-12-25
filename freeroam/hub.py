@@ -61,6 +61,20 @@ class Hub:
                        encoding="utf-8")
         os.replace(tmp, HUB_FILE)
 
+    def _persist_all(self):
+        for a in list(self.registry.agents.values()):
+            try:
+                self.registry.persist(a)
+            except Exception:
+                pass
+
+    def _remove_hub_file(self):
+        try:
+            if json.loads(HUB_FILE.read_text(encoding="utf-8")).get("pid") == os.getpid():
+                HUB_FILE.unlink()
+        except Exception:
+            pass
+
     def kill_process(self):
         """Hard kill: terminate the hub process right now, no clean shutdown. The
         killswitch stays engaged on disk, so a restarted hub is still frozen."""
@@ -68,16 +82,8 @@ class Hub:
             self.store.log(None, "hub_kill", {"pid": os.getpid()})
         except Exception:
             pass
-        for a in list(self.registry.agents.values()):
-            try:
-                self.registry.persist(a)
-            except Exception:
-                pass
-        try:
-            if json.loads(HUB_FILE.read_text(encoding="utf-8")).get("pid") == os.getpid():
-                HUB_FILE.unlink()
-        except Exception:
-            pass
+        self._persist_all()
+        self._remove_hub_file()
         os._exit(0)
 
     def shutdown(self):
@@ -85,17 +91,12 @@ class Hub:
             return
         self.stopping.set()
         self.store.log(None, "hub_stop", {"pid": os.getpid()})
-        for a in list(self.registry.agents.values()):
-            self.registry.persist(a)
+        self._persist_all()
         if self.overlay:
             self.overlay.stop()
         if self.server:
             threading.Thread(target=self.server.shutdown, daemon=True).start()
-        try:
-            if json.loads(HUB_FILE.read_text(encoding="utf-8")).get("pid") == os.getpid():
-                HUB_FILE.unlink()
-        except Exception:
-            pass
+        self._remove_hub_file()
 
 
 def make_handler(hub):

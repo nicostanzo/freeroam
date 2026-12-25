@@ -65,6 +65,16 @@ class _Sprite:
             self.canvas.move(bg, dx, dy)
             self.canvas.move(fg, dx, dy)
 
+    def _label(self, fg, bg, x, y, w, h, pad_x, pad_y, **style):
+        """Place a text item, size its background box and keep both on screen."""
+        c = self.canvas
+        c.coords(fg, x + 18, y)
+        bb = c.bbox(fg)
+        if bb:
+            c.coords(bg, bb[0] - pad_x, bb[1] - pad_y, bb[2] + pad_x, bb[3] + pad_y)
+        self._set(bg, **style)
+        self._fit(bg, fg, x, w, h)
+
     def draw(self, s, ox, oy, now):
         c = self.canvas
         w, h = int(c.cget("width")), int(c.cget("height"))
@@ -95,21 +105,11 @@ class _Sprite:
         if s["doing"]:
             label += "  · " + s["doing"][:48]
         self._set(self.tag, text=label, state="normal")
-        c.coords(self.tag, x + 18, y + 20)
-        bx = c.bbox(self.tag)
-        if bx:
-            c.coords(self.tag_bg, bx[0] - 6, bx[1] - 2, bx[2] + 6, bx[3] + 2)
-        self._set(self.tag_bg, fill=color, state="normal")
-        self._fit(self.tag_bg, self.tag, x, w, h)
+        self._label(self.tag, self.tag_bg, x, y + 20, w, h, 6, 2, fill=color, state="normal")
 
         if s["say"]:
             self._set(self.bub, text=s["say"], state="normal")
-            c.coords(self.bub, x + 18, y + 46)
-            bb = c.bbox(self.bub)
-            if bb:
-                c.coords(self.bub_bg, bb[0] - 8, bb[1] - 5, bb[2] + 8, bb[3] + 5)
-            self._set(self.bub_bg, outline=s["color"], width=2, state="normal")
-            self._fit(self.bub_bg, self.bub, x, w, h)
+            self._label(self.bub, self.bub_bg, x, y + 46, w, h, 8, 5, outline=s["color"], width=2, state="normal")
         else:
             self._set(self.bub, state="hidden")
             self._set(self.bub_bg, state="hidden")

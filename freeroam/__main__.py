@@ -82,10 +82,10 @@ def main(argv=None):
         ok = _start_background()
         print("FreeRoam is running." if ok else "Start failed: see data/hub.log")
         return 0 if ok else 1
+    if (a.cmd is None or a.cmd in ("status", "audit", "export", "erase", "purge")) and not _running():
+        print("FreeRoam is not running. Start it with: python -m freeroam start")
+        return 1
     if a.cmd == "status" or a.cmd is None:
-        if not _running():
-            print("FreeRoam is not running. Start it with: python -m freeroam start")
-            return 1
         print(json.dumps({"health": _request("GET", "/api/health"), "state": _request("GET", "/api/state")},
                          indent=2, ensure_ascii=False))
         return 0
@@ -109,16 +109,10 @@ def main(argv=None):
         webbrowser.open(f"http://127.0.0.1:{_hub_info()['port']}/")
         return 0
     if a.cmd == "audit":
-        if not _running():
-            print("FreeRoam is not running. Start it with: python -m freeroam start")
-            return 1
         res = _request("GET", "/api/privacy/audit")
         print(json.dumps(res, indent=2))
         return 0 if res.get("ok") else 1
     if a.cmd == "export":
-        if not _running():
-            print("FreeRoam is not running. Start it with: python -m freeroam start")
-            return 1
         data = _request("GET", "/api/privacy/export", timeout=30)
         text = json.dumps(data, indent=2, ensure_ascii=False)
         if a.out:
@@ -128,9 +122,6 @@ def main(argv=None):
             print(text)
         return 0
     if a.cmd == "erase":
-        if not _running():
-            print("FreeRoam is not running. Start it with: python -m freeroam start")
-            return 1
         if not a.yes:
             scope = f"agent '{a.agent}'" if a.agent else "ALL agents and journal rows"
             print(f"This will permanently delete {scope}. Re-run with --yes to confirm.")
@@ -141,9 +132,6 @@ def main(argv=None):
         print(json.dumps(_request("POST", "/api/privacy/erase", body, timeout=30), indent=2))
         return 0
     if a.cmd == "purge":
-        if not _running():
-            print("FreeRoam is not running. Start it with: python -m freeroam start")
-            return 1
         body = {}
         if a.days is not None:
             body["days"] = a.days

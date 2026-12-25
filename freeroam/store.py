@@ -158,11 +158,7 @@ class Store:
         if isinstance(obj, dict):
             out = {}
             for k, v in obj.items():
-                if k in ("text", "error"):
-                    out[k] = self._min_text(v) if isinstance(v, str) else v
-                elif k == "value":
-                    out[k] = self._min_text(v) if isinstance(v, str) else v
-                elif k == "element":
+                if k in ("text", "error", "value", "element"):
                     out[k] = self._min_text(v) if isinstance(v, str) else v
                 elif k in ("target", "opened"):
                     out[k] = self._min_path(v)
@@ -217,10 +213,6 @@ class Store:
     def _anchor_locked(self):
         row = self._db.execute("SELECT value FROM meta WHERE key='audit_anchor'").fetchone()
         return row[0] if row else GENESIS
-
-    def _last_hash_locked(self):
-        row = self._db.execute("SELECT hash FROM journal WHERE hash IS NOT NULL ORDER BY id DESC LIMIT 1").fetchone()
-        return row[0] if row else self._anchor_locked()
 
     def _head_locked(self):
         """(last_hash, last_id) from memory, loaded from the database once."""
