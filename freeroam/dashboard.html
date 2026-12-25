@@ -4,62 +4,140 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FreeRoam Hub</title>
 <style>
-  :root{--bg:#0e1117;--card:#161b22;--line:#30363d;--muted:#8b949e;--fg:#e6edf3;--accent:#58a6ff}
-  *{box-sizing:border-box}
-  body{font-family:"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--fg);margin:0;padding:20px}
-  header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-  h1{margin:0;font-size:20px}
-  .sub{color:var(--muted);font-size:13px}
+  :root{
+    --bg:#000000;
+    --card:#101010;
+    --surface:#0a0a0c;
+    --border:#222222;
+    --border-strong:#303030;
+    --fg:#ffffff;
+    --muted:#868e96;
+    --chip:#4a4a4a;
+    --btn-bg:#ffffff;
+    --btn-fg:#000000;
+    --ai-pearl:#f4efe6;
+    --ai-lilac:#b8a4f8;
+    --success:#2f9e44;
+    --warning:#fbbf24;
+    --error:#e03131;
+    --font:'Inter',system-ui,-apple-system,sans-serif;
+  }
+  *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#464646 transparent}
+  *::-webkit-scrollbar{width:6px;height:6px}
+  *::-webkit-scrollbar-track{background:transparent}
+  *::-webkit-scrollbar-thumb{background:#464646;border-radius:3px}
+  *::-webkit-scrollbar-thumb:hover{background:#5a5a5a}
+
+  body{font-family:var(--font);background:var(--bg);color:var(--fg);margin:0;padding:24px;min-height:100vh;-webkit-font-smoothing:antialiased}
+  header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--border)}
+  h1{margin:0;font-size:18px;font-weight:600;letter-spacing:-.02em}
+  .sub{color:var(--muted);font-size:12.5px;margin-top:2px}
+  .stats{display:flex;gap:6px;margin-left:8px}
+  .stat{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .stat b{color:var(--fg);font-weight:600;margin-left:5px}
   .grow{flex:1}
-  button{background:#21262d;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer;font-size:12px}
-  button:hover{border-color:var(--accent)}
-  button.danger{background:#da3633;border-color:#da3633;color:#fff}
-  button.go{background:#238636;border-color:#238636;color:#fff}
+  .actions{display:flex;gap:8px;flex-wrap:wrap}
+
+  button{font-family:inherit;background:var(--card);color:var(--fg);border:1px solid var(--border-strong);border-radius:6px;padding:6px 12px;cursor:pointer;font-size:12px;font-weight:500;transition:background .15s,border-color .15s,opacity .15s}
+  button:hover:not(:disabled){background:#1a1a1a;border-color:var(--chip)}
+  button.go{background:var(--btn-bg);color:var(--btn-fg);border-color:var(--btn-bg)}
+  button.go:hover:not(:disabled){background:#e9ecef;border-color:#e9ecef}
+  button.danger{background:var(--card);color:#ff8787;border-color:#442020}
+  button.danger:hover:not(:disabled){background:#1f1111;border-color:var(--error)}
+  button.critical{background:var(--error);color:#fff;border-color:var(--error)}
+  button.critical:hover:not(:disabled){background:#c92a2a;border-color:#c92a2a}
+  button:disabled{opacity:.38;cursor:not-allowed}
+
   .grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px}
   @media (max-width:900px){.grid{grid-template-columns:1fr}}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
-  .card h2{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent)}
-  #map{position:relative;width:100%;background:#0d1117;border:1px solid #21262d;border-radius:8px;overflow:hidden}
-  .win{position:absolute;border:1px solid #30363d;background:#161b2288;color:#6e7681;font-size:10px;overflow:hidden;white-space:nowrap;padding:1px 3px}
+  .card{position:relative;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px}
+  .card h2{margin:0 0 12px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);display:flex;align-items:center;justify-content:space-between}
+  .card h2 .sparkle{color:var(--ai-lilac);font-size:12px;opacity:.55;transition:opacity .3s}
+
+  /* Signature timeless_code hairline accent: quiet at rest, moving only while agents act */
+  .live-panel{background:linear-gradient(160deg,#15141a,#0a0a0c)}
+  .live-panel::before{
+    content:"";position:absolute;inset:0;padding:1px;border-radius:inherit;
+    background:linear-gradient(110deg,var(--ai-pearl),var(--ai-lilac),var(--ai-pearl)) 0 0/300% 100%;
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+    mask-composite:exclude;
+    opacity:.22;transition:opacity .4s;pointer-events:none;
+  }
+  .live-panel[data-working='true']::before{opacity:.85;animation:draft-light 3.5s linear infinite}
+  .live-panel[data-working='true'] h2 .sparkle{opacity:1;animation:draft-breathe 2.8s ease-in-out infinite}
+  @keyframes draft-light{to{background-position:150% 0}}
+  @keyframes draft-breathe{0%,100%{opacity:.5}50%{opacity:1}}
+  @media (prefers-reduced-motion:reduce){
+    .live-panel[data-working='true']::before,.live-panel[data-working='true'] h2 .sparkle{animation:none}
+  }
+
+  #map{position:relative;width:100%;background-color:#08080a;background-image:radial-gradient(#1f1f24 1px,transparent 1px);background-size:20px 20px;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+  .win{position:absolute;border:1px solid #26262b;border-top:2px solid #34343b;border-radius:3px;background:#121215cc;color:#6c757d;font-size:10px;overflow:hidden;white-space:nowrap;padding:2px 5px}
   .cur{position:absolute;transition:left .12s linear,top .12s linear;pointer-events:none;z-index:5}
-  .cur span{font-size:10px;font-weight:700;color:#0d1117;padding:0 5px;border-radius:9px;margin-left:12px;white-space:nowrap}
+  .cur span{font-size:10px;font-weight:600;color:#000000;padding:1px 6px;border-radius:4px;margin-left:13px;white-space:nowrap}
+
   table{width:100%;border-collapse:collapse;font-size:13px}
-  td,th{padding:7px 6px;border-bottom:1px solid #21262d;text-align:left;vertical-align:middle}
-  th{color:var(--muted);font-weight:500;font-size:11px;text-transform:uppercase}
-  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
-  .st{font-size:11px;padding:2px 8px;border-radius:999px}
-  .st.active{background:#23863633;color:#3fb950}.st.paused{background:#9e6a0333;color:#d29922}.st.stopped{background:#da363333;color:#ff7b72}
+  td,th{padding:9px 6px;border-bottom:1px solid #1a1a1a;text-align:left;vertical-align:middle}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:#151515}
+  th{color:var(--muted);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:middle}
+  .st{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:500;padding:2px 8px;border-radius:4px;border:1px solid transparent}
+  .st::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}
+  .st.active{background:#2f9e441a;color:#69db7c;border-color:#2f9e4433}
+  .st.paused{background:#fbbf241a;color:#fbbf24;border-color:#fbbf2433}
+  .st.stopped{background:#e031311a;color:#ff8787;border-color:#e0313133}
   .muted{color:var(--muted)}
-  #journal{font-family:Consolas,monospace;font-size:12px;max-height:420px;overflow:auto}
-  #journal div{padding:3px 0;border-bottom:1px solid #21262d}
-  #banner{display:none;background:#da3633;color:#fff;padding:10px 14px;border-radius:8px;margin-bottom:14px;font-weight:600}
-  #killBanner{display:none;background:#ff1f1f;color:#fff;padding:12px 14px;border-radius:8px;margin-bottom:14px;font-weight:700;letter-spacing:.04em}
-  button:disabled{opacity:.4;cursor:not-allowed}
-  code{background:#0d1117;padding:1px 5px;border-radius:4px}
+  .note{font-size:12px;color:var(--muted);margin:14px 0 0;line-height:1.55}
+
+  #journal{font-family:Consolas,"JetBrains Mono",monospace;font-size:12px;max-height:360px;overflow:auto}
+  #journal div{padding:5px 6px;border-bottom:1px solid #1a1a1a;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+  #journal div:last-child{border-bottom:none}
+  #journal div:hover{background:#151515}
+  .jk{font-size:10.5px;font-weight:500;padding:1px 6px;border-radius:4px;background:#1c1c1c;color:#ced4da;border:1px solid #2a2a2a}
+  .jk.err{background:#e031311a;color:#ff8787;border-color:#e0313144}
+  .jk.ctl{background:#fbbf241a;color:#fbbf24;border-color:#fbbf2444}
+  .jk.act{background:#b8a4f81a;color:var(--ai-lilac);border-color:#b8a4f833}
+
+  #banner{display:none;background:#261d08;color:var(--warning);border:1px solid #fbbf2444;padding:10px 14px;border-radius:8px;margin-bottom:16px;font-size:13px;font-weight:500}
+  #killBanner{display:none;background:#260c0c;color:#ff8787;border:1px solid #e0313166;padding:10px 14px;border-radius:8px;margin-bottom:16px;font-size:13px;font-weight:600}
+  code{background:#161616;padding:1px 5px;border-radius:4px;border:1px solid #262626;color:#e9ecef;font-size:11.5px}
 </style>
 </head>
 <body>
 <header>
-  <div><h1>FreeRoam Hub</h1><div class="sub">Local agents, each with its own cursor on screen · driven by Antigravity over MCP · no external API</div></div>
+  <div>
+    <h1>FreeRoam Hub</h1>
+    <div class="sub">Local desktop agents over MCP · no external API</div>
+  </div>
+  <div class="stats">
+    <div class="stat">Agents<b id="stTotal">0</b></div>
+    <div class="stat">Active<b id="stActive">0</b></div>
+    <div class="stat">Actions<b id="stActions">0</b></div>
+  </div>
   <div class="grow"></div>
-  <button class="go" onclick="demo()">▶ Demo: 3 agents</button>
-  <button id="pauseAll" class="danger" onclick="togglePause()">⏸ Pause all</button>
-  <button id="stopAll" class="danger" onclick="stopAll()">⏹ Stop all</button>
-  <button id="killAll" class="danger" onclick="toggleKill()">⛔ Killswitch</button>
-  <button class="danger" onclick="killHub()">☠ Kill hub now</button>
+  <div class="actions">
+    <button class="go" onclick="demo()">Run demo (3)</button>
+    <button id="pauseAll" onclick="togglePause()">Pause all</button>
+    <button id="stopAll" class="danger" onclick="stopAll()">Stop all</button>
+    <button id="killAll" class="critical" onclick="toggleKill()">Killswitch</button>
+    <button class="danger" onclick="killHub()">Kill hub</button>
+  </div>
 </header>
-<div id="killBanner">⛔ KILLSWITCH ENGAGED. Every agent is frozen and cannot act or re-arm it. Press <b>Rearm</b> to clear it.</div>
-<div id="banner">All agents are paused. Press <b>Ctrl+Alt+P</b> or "Resume all".</div>
+<div id="killBanner">KILLSWITCH ENGAGED. Every agent is frozen and cannot act or re-arm it. Press <b>Rearm</b> to clear.</div>
+<div id="banner">All agents are paused. Press <b>Ctrl+Alt+P</b> or <b>Resume all</b>.</div>
 <div class="grid">
-  <div class="card">
-    <h2>Live screen</h2>
+  <div class="card live-panel" id="livePanel" data-working="false">
+    <h2><span>Live screen</span><span class="sparkle" id="liveStatus">idle</span></h2>
     <div id="map"></div>
   </div>
   <div class="card">
     <h2>Agents</h2>
-    <table><thead><tr><th>Agent</th><th>Status</th><th>Doing</th><th>Act.</th><th></th></tr></thead><tbody id="agents"></tbody></table>
-    <p class="muted" style="font-size:12px;margin-bottom:0">Pause/stop from the dashboard or <code>Ctrl+Alt+P</code> belong to the user: an agent cannot resume itself.<br>
-    Killswitch: <b>Ctrl+Alt+K</b> freezes everything and survives a restart; <b>Ctrl+Alt+Shift+K</b> also kills the hub process. Only "Rearm" clears it.</p>
+    <table><thead><tr><th>Agent</th><th>Status</th><th>Activity</th><th>Act.</th><th></th></tr></thead><tbody id="agents"></tbody></table>
+    <p class="note">Pause/stop from the dashboard or <code>Ctrl+Alt+P</code> belong to the user: an agent cannot resume itself.<br>
+    Killswitch: <code>Ctrl+Alt+K</code> freezes everything across restarts; <code>Ctrl+Alt+Shift+K</code> terminates the hub process.</p>
   </div>
   <div class="card" style="grid-column:1/-1">
     <h2>Journal</h2>
@@ -67,14 +145,14 @@
   </div>
   <div class="card" style="grid-column:1/-1">
     <h2>Privacy &amp; data</h2>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button onclick="privacyAudit()">✓ Verify integrity</button>
-      <button onclick="privacyExport()">⬇ Export data (JSON)</button>
-      <button onclick="privacyPurge()">🧹 Purge expired rows</button>
-      <button class="danger" onclick="privacyEraseAgent()">Erase one agent</button>
-      <button class="danger" onclick="privacyEraseAll()">Erase everything</button>
+    <div class="actions">
+      <button onclick="privacyAudit()">Verify integrity</button>
+      <button onclick="privacyExport()">Export JSON</button>
+      <button onclick="privacyPurge()">Purge expired rows</button>
+      <button class="danger" onclick="privacyEraseAgent()">Erase agent</button>
+      <button class="danger" onclick="privacyEraseAll()">Erase all</button>
     </div>
-    <pre id="privacyOut" class="muted" style="margin:10px 0 0;font-size:12px;white-space:pre-wrap"></pre>
+    <pre id="privacyOut" class="muted" style="margin:12px 0 0;font-size:12px;white-space:pre-wrap"></pre>
   </div>
 </div>
 <script>
@@ -99,11 +177,19 @@ function drawMap() {
     return `<div class="win" style="left:${(l-ox)*k}px;top:${(t-oy)*k}px;width:${(r-l)*k}px;height:${(b-t)*k}px">${esc(w.title)}</div>`;
   }).join("");
   html += state.agents.filter(a => a.visible).map(a => `<div class="cur" data-n="${esc(a.name)}" style="left:${(a.x-ox)*k}px;top:${(a.y-oy)*k}px">
-    <svg width="14" height="18" viewBox="0 0 16 26" style="position:absolute"><path d="M0 0 0 22 5 17 9 26 13 24 9 16 16 16Z" fill="${a.status==='active'?a.color:'#8b949e'}" stroke="#0d1117"/></svg>
-    <span style="background:${a.status==='active'?a.color:'#8b949e'}">${esc(a.name)}</span></div>`).join("");
+    <svg width="14" height="18" viewBox="0 0 18 27" style="position:absolute"><path d="M0 0 1 23 6.5 17.5 10.5 25.5 14 23.5 10 15.5 17.5 14.5Z" fill="${a.status==='active'?a.color:'#868e96'}" stroke="#000000" stroke-width="1.3"/></svg>
+    <span style="background:${a.status==='active'?a.color:'#868e96'}">${esc(a.name)}</span></div>`).join("");
   map.innerHTML = html;
 }
 function drawAgents() {
+  const activeCount = state.agents.filter(a => a.status === "active").length;
+  const working = activeCount > 0 && !state.killed && !state.global_pause;
+  document.getElementById("stTotal").textContent = state.agents.length;
+  document.getElementById("stActive").textContent = activeCount;
+  document.getElementById("stActions").textContent = state.agents.reduce((n, a) => n + (a.actions || 0), 0);
+  document.getElementById("livePanel").dataset.working = String(working);
+  document.getElementById("liveStatus").textContent = state.killed ? "killed" : state.global_pause ? "paused" : working ? "live" : "idle";
+
   document.getElementById("agents").innerHTML = state.agents.map(a => {
     const n = esc(JSON.stringify(a.name)).replace(/'/g, "&#39;");
     const dis = state.killed ? " disabled" : "";
@@ -112,19 +198,20 @@ function drawAgents() {
       : `<button${dis} onclick='ctl("resume",${n})'>Resume</button>`;
     return `<tr><td><span class="dot" style="background:${a.color}"></span>${esc(a.name)}</td>
       <td><span class="st ${a.status}">${a.status}</span></td>
-      <td class="muted">${esc(a.say || a.doing || (a.idle_s < 60 ? "—" : "idle for " + Math.round(a.idle_s/60) + " min"))}</td>
-      <td>${a.actions}</td>
-      <td style="white-space:nowrap">${btn} <button${dis} onclick='ctl("stop",${n})'>Stop</button> <button${dis} onclick='ctl("remove",${n})'>✕</button></td></tr>`;
-  }).join("") || `<tr><td colspan="5" class="muted">No agents. Start the demo or ask an Antigravity agent to use <code>roam_join</code>.</td></tr>`;
+      <td class="muted">${esc(a.say || a.doing || (a.idle_s < 60 ? "—" : "idle " + Math.round(a.idle_s/60) + "m"))}</td>
+      <td style="font-variant-numeric:tabular-nums">${a.actions}</td>
+      <td style="white-space:nowrap">${btn} <button${dis} onclick='ctl("stop",${n})'>Stop</button> <button${dis} onclick='ctl("remove",${n})'>×</button></td></tr>`;
+  }).join("") || `<tr><td colspan="5" class="muted">No agents connected. Start the demo or call <code>roam_join</code>.</td></tr>`;
+
   const killed = !!state.killed;
   document.getElementById("killBanner").style.display = killed ? "block" : "none";
   document.getElementById("banner").style.display = (!killed && state.global_pause) ? "block" : "none";
   const ka = document.getElementById("killAll");
-  ka.textContent = killed ? "↺ Rearm" : "⛔ Killswitch";
-  ka.className = killed ? "go" : "danger";
+  ka.textContent = killed ? "Rearm" : "Killswitch";
+  ka.className = killed ? "go" : "critical";
   const pa = document.getElementById("pauseAll");
-  pa.textContent = state.global_pause ? "▶ Resume all" : "⏸ Pause all";
-  pa.className = state.global_pause ? "go" : "danger";
+  pa.textContent = state.global_pause ? "Resume all" : "Pause all";
+  pa.className = state.global_pause ? "go" : "";
   pa.disabled = killed;
   document.getElementById("stopAll").disabled = killed;
 }
@@ -136,11 +223,12 @@ async function pollWindows() {
   try { windows = (await api("/api/windows")).windows || []; } catch (e) {}
   setTimeout(pollWindows, 3000);
 }
+const kindCls = k => (k === "error" || k === "killswitch" || k === "hub_kill") ? "err" : (k.startsWith("control") || k === "hotkey") ? "ctl" : (k === "ui_action" || k === "click" || k === "type" || k === "press") ? "act" : "";
 async function pollJournal() {
   try {
     const rows = await api("/api/journal?limit=80");
     document.getElementById("journal").innerHTML = rows.map(r =>
-      `<div><span class="muted">${esc(r.ts.slice(11))}</span> <b>${esc(r.agent || "hub")}</b> ${esc(r.kind)} <span class="muted">${esc(r.detail ? JSON.stringify(r.detail) : "")}</span></div>`).join("");
+      `<div><span class="muted">${esc(r.ts.slice(11))}</span><b>${esc(r.agent || "hub")}</b><span class="jk ${kindCls(r.kind)}">${esc(r.kind)}</span><span class="muted">${esc(r.detail ? JSON.stringify(r.detail) : "")}</span></div>`).join("");
   } catch (e) {}
   setTimeout(pollJournal, 1500);
 }

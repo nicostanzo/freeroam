@@ -21,8 +21,8 @@ WS_EX_TOPMOST = 0x00000008
 HWND_TOPMOST = -1
 SWP_FLAGS = 0x0001 | 0x0002 | 0x0010 | 0x0020  # NOSIZE | NOMOVE | NOACTIVATE | FRAMECHANGED
 
-# Classic pointer, tip at (0, 0)
-ARROW = [0, 0, 0, 22, 5, 17, 9, 26, 13, 24, 9, 16, 16, 16]
+# Modern Figma-style pointer, tip at (0, 0)
+ARROW = [0, 0, 1, 23, 6.5, 17.5, 10.5, 25.5, 14, 23.5, 10, 15.5, 17.5, 14.5]
 
 user32 = ctypes.windll.user32
 
@@ -31,12 +31,14 @@ class _Sprite:
     def __init__(self, canvas, font, small):
         c = canvas
         self.canvas = c
-        self.hl = c.create_rectangle(0, 0, 0, 0, width=3, dash=(6, 4), state="hidden")
+        self.hl = c.create_rectangle(0, 0, 0, 0, width=2, dash=(6, 4), state="hidden")
         self.ripples = [c.create_oval(0, 0, 0, 0, width=2, state="hidden") for _ in range(4)]
-        self.arrow = c.create_polygon(*ARROW, outline="#0d1117", width=1.5, state="hidden")
-        self.tag_bg = c.create_rectangle(0, 0, 0, 0, outline="", state="hidden")
+        self.arrow_sh = c.create_polygon(*ARROW, fill="#0d1117", outline="", state="hidden")
+        self.arrow = c.create_polygon(*ARROW, outline="#ffffff", width=1.6, state="hidden")
+        self.tag_bg = c.create_rectangle(0, 0, 0, 0, outline="#0d1117", width=1, state="hidden")
         self.tag = c.create_text(0, 0, anchor="nw", font=font, fill="#0d1117", state="hidden")
         self.bub_bg = c.create_rectangle(0, 0, 0, 0, fill="#161b22", outline="", state="hidden")
+        self.bub_bar = c.create_rectangle(0, 0, 0, 0, outline="", state="hidden")
         self.bub = c.create_text(0, 0, anchor="nw", font=small, fill="#e6edf3", width=320, state="hidden")
         self._last = {}
 
@@ -48,7 +50,7 @@ class _Sprite:
                 self._last[(item, k)] = v
 
     def hide(self):
-        for item in (self.hl, self.arrow, self.tag_bg, self.tag, self.bub_bg, self.bub, *self.ripples):
+        for item in (self.hl, self.arrow_sh, self.arrow, self.tag_bg, self.tag, self.bub_bg, self.bub_bar, self.bub, *self.ripples):
             self._set(item, state="hidden")
 
     def _fit(self, bg, fg, x, w, h):
@@ -92,33 +94,44 @@ class _Sprite:
         for i, item in enumerate(self.ripples):
             if i < len(s["ripples"]):
                 rx, ry, age = s["ripples"][i]
-                rad = 6 + age * 60
+                rad = 6 + age * 64
+                rw = 3.0 if age < 0.18 else (2.0 if age < 0.38 else 1.0)
                 c.coords(item, rx - ox - rad, ry - oy - rad, rx - ox + rad, ry - oy + rad)
-                self._set(item, outline=s["color"], state="normal")
+                self._set(item, outline=s["color"], width=rw, state="normal")
             else:
                 self._set(item, state="hidden")
 
+        c.coords(self.arrow_sh, *[v + (x + 2 if i % 2 == 0 else y + 3) for i, v in enumerate(ARROW)])
+        self._set(self.arrow_sh, state="normal")
         c.coords(self.arrow, *[v + (x if i % 2 == 0 else y) for i, v in enumerate(ARROW)])
         self._set(self.arrow, fill=color, state="normal")
 
-        label = s["name"] + ("  ⏸" if s["status"] == "paused" else "")
+        status_icon = "⏸ " if s["status"] == "paused" else "● "
+        label = status_icon + s["name"]
         if s["doing"]:
-            label += "  · " + s["doing"][:48]
+            label += "  ·  " + s["doing"][:48]
         self._set(self.tag, text=label, state="normal")
-        self._label(self.tag, self.tag_bg, x, y + 20, w, h, 6, 2, fill=color, state="normal")
+        self._label(self.tag, self.tag_bg, x, y + 22, w, h, 8, 3, fill=color, state="normal")
 
         if s["say"]:
             self._set(self.bub, text=s["say"], state="normal")
-            self._label(self.bub, self.bub_bg, x, y + 46, w, h, 8, 5, outline=s["color"], width=2, state="normal")
+            self._label(self.bub, self.bub_bg, x, y + 50, w, h, 10, 6, outline=s["color"], width=1.5, state="normal")
+            bb = c.bbox(self.bub_bg)
+            if bb:
+                c.coords(self.bub_bar, bb[0], bb[1], bb[0] + 4, bb[3])
+            self._set(self.bub_bar, fill=s["color"], state="normal")
         else:
             self._set(self.bub, state="hidden")
             self._set(self.bub_bg, state="hidden")
+            self._set(self.bub_bar, state="hidden")
 
-        # keep z-order: highlight under, then cursor, then labels
+        # keep z-order: highlight under, then shadow + cursor, then labels
+        c.tag_raise(self.arrow_sh)
         c.tag_raise(self.arrow)
         c.tag_raise(self.tag_bg)
         c.tag_raise(self.tag)
         c.tag_raise(self.bub_bg)
+        c.tag_raise(self.bub_bar)
         c.tag_raise(self.bub)
 
 
