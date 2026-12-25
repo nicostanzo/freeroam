@@ -4,31 +4,18 @@ Clicks pass straight through this window to the apps underneath (WS_EX_TRANSPARE
 It covers the entire virtual desktop across all monitors.
 """
 
-import ctypes
 import time
 import tkinter as tk
 import tkinter.font as tkfont
 
 from . import desktop
+from .external.tk_overlay import keep_on_top, make_clickthrough
 
 # Color key treated by Windows as 100% invisible/transparent.
 TRANSPARENT_KEY = "#010203"
 
-# Windows extended window style flags.
-GWL_EXSTYLE = -20
-WS_EX_LAYERED = 0x00080000      # Required for color-key transparency.
-WS_EX_TRANSPARENT = 0x00000020  # Let mouse clicks pass right through.
-WS_EX_TOOLWINDOW = 0x00000080   # Hide from Alt+Tab and the taskbar.
-WS_EX_NOACTIVATE = 0x08000000   # Never steal keyboard focus.
-WS_EX_TOPMOST = 0x00000008      # Stay above normal windows.
-
-HWND_TOPMOST = -1
-SWP_KEEP_TOP = 0x0001 | 0x0002 | 0x0010 | 0x0020  # NOSIZE | NOMOVE | NOACTIVATE | FRAMECHANGED
-
 # Modern pointer shape with tip at (0, 0).
 POINTER_POINTS = [0, 0, 1, 23, 6.5, 17.5, 10.5, 25.5, 14, 23.5, 10, 15.5, 17.5, 14.5]
-
-user32 = ctypes.windll.user32
 
 
 def shift_polygon(points, offset_x, offset_y):
@@ -211,23 +198,12 @@ class Overlay:
         # Show the window and make it click-through using Win32 extended styles.
         root.deiconify()
         root.update_idletasks()
-        self.hwnd = user32.GetParent(root.winfo_id()) or root.winfo_id()
-        current_style = user32.GetWindowLongW(self.hwnd, GWL_EXSTYLE)
-        new_style = (
-            current_style
-            | WS_EX_LAYERED
-            | WS_EX_TRANSPARENT
-            | WS_EX_TOOLWINDOW
-            | WS_EX_NOACTIVATE
-            | WS_EX_TOPMOST
-        )
-        user32.SetWindowLongW(self.hwnd, GWL_EXSTYLE, new_style)
-        self._keep_on_top()
+        self.hwnd = make_clickthrough(root)
         self._last_topmost_check = time.time()
 
     def _keep_on_top(self):
         """Re-assert always-on-top Z-order without stealing focus."""
-        user32.SetWindowPos(self.hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_KEEP_TOP)
+        keep_on_top(self.hwnd)
 
     def _tick(self):
         """Redraw all visible cursors (~60 FPS when moving, ~20 FPS when idle)."""

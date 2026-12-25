@@ -7,7 +7,6 @@ Owns:
 - the local HTTP API used by the MCP bridge and the live dashboard
 """
 
-import ctypes
 import json
 import os
 import random
@@ -18,13 +17,13 @@ import threading
 import time
 import traceback
 import urllib.request
-from ctypes import wintypes
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from . import desktop, tools
 from .agents import AgentBlocked, Registry
+from .external.hotkeys import run_hotkey_loop
 from .store import Store
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -33,13 +32,6 @@ HUB_FILE = DATA / "hub.json"
 DASHBOARD = Path(__file__).resolve().parent / "dashboard.html"
 DEFAULT_PORT = int(os.environ.get("FREEROAM_PORT", "3857"))
 VERSION = "0.2.0"
-
-# Global hotkey modifier flags for Windows RegisterHotKey.
-MOD_ALT = 0x0001
-MOD_CONTROL = 0x0002
-MOD_SHIFT = 0x0004
-MOD_NOREPEAT = 0x4000
-WM_HOTKEY = 0x0312
 
 
 class ExclusiveHTTPServer(ThreadingHTTPServer):
@@ -366,39 +358,6 @@ def run_demo(hub, agent_count, seconds):
         time.sleep(0.4)
 
 
-def hotkey_loop(hub):
-    """Listen for global Windows safety shortcuts:
-    - Ctrl+Alt+P       : pause or resume all agents
-    - Ctrl+Alt+K       : engage persistent killswitch
-    - Ctrl+Alt+Shift+K : engage killswitch and terminate the hub immediately
-    """
-    user32 = ctypes.windll.user32
-    shortcuts = (
-        (1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, ord("P"), "Ctrl+Alt+P"),
-        (2, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, ord("K"), "Ctrl+Alt+K"),
-        (3, MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, ord("K"), "Ctrl+Alt+Shift+K"),
-    )
-    for hotkey_id, modifiers, vk_code, label in shortcuts:
-        if not user32.RegisterHotKey(None, hotkey_id, modifiers, vk_code):
-            print(f"{label} hotkey unavailable (already used by another app)", flush=True)
-
-    msg = wintypes.MSG()
-    while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
-        if msg.message != WM_HOTKEY:
-            continue
-        hotkey_id = int(msg.wParam)
-        if hotkey_id == 1:
-            if hub.registry.killed:
-                continue
-            state = hub.registry.toggle_global_pause()
-            hub.store.log(None, "hotkey", {"global_pause": state["global_pause"]})
-        elif hotkey_id == 2:
-            hub.registry.control("kill", "all", source="user")
-        elif hotkey_id == 3:
-            hub.registry.control("kill", "all", source="user")
-            threading.Timer(0.2, hub.kill_process).start()
-
-
 def _already_running():
     """Return True if data/hub.json points to a live FreeRoam hub process."""
     try:
@@ -446,7 +405,7 @@ def serve(port=DEFAULT_PORT, speed=1.0, overlay=True):
     print(f"FreeRoam hub {VERSION} on http://127.0.0.1:{hub.port}  (pid {os.getpid()})", flush=True)
 
     threading.Thread(target=hub.server.serve_forever, name="http", daemon=True).start()
-    threading.Thread(target=hotkey_loop, args=(hub,), name="hotkey", daemon=True).start()
+    threading.Thread(target=run_hotkey_loop, args=(hub,), name="hotkey", daemon=True).start()
 
     if overlay:
         try:

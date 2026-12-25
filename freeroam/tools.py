@@ -9,8 +9,6 @@ import re
 import time
 from pathlib import Path
 
-import uiautomation as auto
-
 from . import desktop
 from .agents import AgentBlocked
 
@@ -258,13 +256,10 @@ def _focus_target_window(args):
 
 def _glide_to_focused_control(agent, hub):
     """Point the agent's virtual cursor at the currently focused control (best effort)."""
-    try:
-        rect = desktop.control_rect(auto.GetFocusedControl())
-        if rect[2] > rect[0]:
-            agent.flash(rect, 1.0)
-            agent.glide(*_rect_center(rect), speed=hub.registry.speed)
-    except Exception:
-        pass
+    rect = desktop.focused_control_rect()
+    if rect and rect[2] > rect[0]:
+        agent.flash(rect, 1.0)
+        agent.glide(*_rect_center(rect), speed=hub.registry.speed)
 
 
 def _ensure_still_foreground(hwnd):
