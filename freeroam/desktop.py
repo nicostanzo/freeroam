@@ -210,6 +210,22 @@ def _rect(ctrl):
     return [r.left, r.top, r.right, r.bottom]
 
 
+def _item_info(el):
+    """Read (control_type_name, name, rect, live_ctrl) from a UIA element.
+    Tries fast cached properties first, then falls back to the live object."""
+    try:
+        ctype_name = auto.ControlTypeNames.get(el.CachedControlType, "")
+        name = (el.CachedName or "").strip()
+        r = el.CachedBoundingRectangle
+        return ctype_name, name, [r.left, r.top, r.right, r.bottom], None
+    except Exception:
+        ctrl = auto.Control.CreateControlFromElement(el)
+        if ctrl is None:
+            return None
+        r = ctrl.BoundingRectangle
+        return ctrl.ControlTypeName, (ctrl.Name or "").strip(), [r.left, r.top, r.right, r.bottom], ctrl
+
+
 def ui_tree(hwnd, max_depth=6, max_items=80, include_text=False):
     """Compact list of interactive controls. Returns (result, controls) where
     controls maps element id -> live UIA control (valid on this thread).
@@ -226,39 +242,29 @@ def ui_tree(hwnd, max_depth=6, max_items=80, include_text=False):
     def walk(el, depth):
         if depth > max_depth or len(items) >= max_items:
             return
-        ctrl = None
-        try:
-            ctype_name = auto.ControlTypeNames.get(el.CachedControlType, "")
-            name = (el.CachedName or "").strip()
-            r = el.CachedBoundingRectangle
-            l, t, rr, b = r.left, r.top, r.right, r.bottom
-        except Exception:
-            ctrl = auto.Control.CreateControlFromElement(el)
-            if ctrl is None:
-                return
-            ctype_name = ctrl.ControlTypeName
-            name = (ctrl.Name or "").strip()
-            r = ctrl.BoundingRectangle
-            l, t, rr, b = r.left, r.top, r.right, r.bottom
+        info = _item_info(el)
+        if info is None:
+            return
+        ctype_name, name, rect, ctrl = info
+        l, t, rr, b = rect
         ctype = INTERACTIVE_TYPES.get(ctype_name)
-        if ctype and (ctype != "Text" or (include_text and name)) and (name or ctype in VALUE_TYPES):
-            if rr - l > 0 and b - t > 0:
-                eid = len(items) + 1
-                entry = {"id": eid, "type": ctype, "name": name[:100], "rect": [l, t, rr, b]}
-                if ctype in VALUE_TYPES:
-                    try:
-                        if ctrl is None:
-                            ctrl = auto.Control.CreateControlFromElement(el)
-                        val = (ctrl.GetValuePattern().Value or "").strip()
-                        if val:
-                            entry["value"] = val[:120]
-                    except Exception:
-                        pass
-                items.append(entry)
-                if ctrl is None:
-                    ctrl = auto.Control.CreateControlFromElement(el)
-                if ctrl is not None:
-                    controls[eid] = ctrl
+        is_text_ok = ctype != "Text" or (include_text and name)
+        is_named_or_input = bool(name) or ctype in VALUE_TYPES
+        if ctype and is_text_ok and is_named_or_input and rr > l and b > t:
+            eid = len(items) + 1
+            entry = {"id": eid, "type": ctype, "name": name[:100], "rect": rect}
+            if ctrl is None:
+                ctrl = auto.Control.CreateControlFromElement(el)
+            if ctype in VALUE_TYPES and ctrl is not None:
+                try:
+                    val = (ctrl.GetValuePattern().Value or "").strip()
+                    if val:
+                        entry["value"] = val[:120]
+                except Exception:
+                    pass
+            items.append(entry)
+            if ctrl is not None:
+                controls[eid] = ctrl
         if len(items) >= max_items or depth >= max_depth:
             return
         kids = _cached_children(el)
