@@ -225,42 +225,73 @@ def make_handler(hub):
 def run_demo(hub, n, seconds):
     """Simulated agents that read real windows through UIA and point at their
     controls in parallel. Read-only: they hover, never click or type."""
+    prev = getattr(hub, "_demo_cancel", None)
+    if prev is not None:
+        prev.set()
+    cancel = threading.Event()
+    hub._demo_cancel = cancel
+
     names = [f"Demo-{i + 1}" for i in range(n)]
     lines = ["Reading the buttons of this window", "This field looks interesting", "Checking the menu",
              "OK, moving to the next window", "Found it!"]
 
+    def _alive(name):
+        if cancel.is_set() or hub.stopping.is_set() or hub.registry.killed:
+            return False
+        a = hub.registry.agents.get(name)
+        return a is not None and a.status != "stopped"
+
+    def _active(name):
+        if not _alive(name) or hub.registry.global_pause:
+            return False
+        a = hub.registry.agents.get(name)
+        return a is not None and a.status == "active"
+
     def one(name):
         deadline = time.time() + seconds
+        if cancel.is_set() or hub.stopping.is_set() or hub.registry.killed:
+            return
         tools.call(hub, "roam_join", {"name": name}, client=f"demo-{name}")
-        while time.time() < deadline and not hub.stopping.is_set():
+        while time.time() < deadline and _alive(name):
+            if not _active(name):
+                time.sleep(0.25)
+                continue
             try:
                 wins = [w for w in desktop.list_windows()
                         if not w["minimized"] and w["rect"][0] > -5000 and w["class"] not in ("Progman", "WorkerW")]
                 if not wins:
-                    time.sleep(1)
+                    time.sleep(0.5)
                     continue
                 w = random.choice(wins)
+                if not _active(name):
+                    continue
                 tree = json.loads(tools.call(hub, "roam_ui_tree", {"agent": name, "hwnd": w["hwnd"], "max_items": 40},
                                              client="demo")["content"][0]["text"])
                 elements = tree.get("elements") or []
+                if not _active(name):
+                    continue
                 tools.call(hub, "roam_say", {"agent": name, "text": f"{random.choice(lines)}: {w['title'][:40]}",
                                              "seconds": 2.5}, client="demo")
                 for el in random.sample(elements, min(len(elements), random.randint(2, 5))):
-                    if time.time() > deadline:
+                    if time.time() > deadline or not _active(name):
                         break
                     tools.call(hub, "roam_ui_action", {"agent": name, "id": el["id"], "action": "hover"}, client="demo")
                     time.sleep(random.uniform(0.3, 0.9))
             except Exception:
-                time.sleep(0.5)
-        try:
-            tools.call(hub, "roam_say", {"agent": name, "text": "Demo over, bye!", "seconds": 2}, client="demo")
-            time.sleep(2.2)
-            hub.registry.control("remove", name, source="user")
-        except Exception:
-            pass
+                time.sleep(0.3)
+        if _alive(name):
+            try:
+                tools.call(hub, "roam_say", {"agent": name, "text": "Demo over, bye!", "seconds": 2}, client="demo")
+                time.sleep(2.2)
+                if name in hub.registry.agents:
+                    hub.registry.control("remove", name, source="user")
+            except Exception:
+                pass
 
     threads = [threading.Thread(target=one, args=(nm,), daemon=True) for nm in names]
     for t in threads:
+        if cancel.is_set():
+            return
         t.start()
         time.sleep(0.4)
 

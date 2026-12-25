@@ -150,10 +150,6 @@ class Overlay:
         self.canvas.pack(fill="both", expand=True)
         self.font = tkfont.Font(family="Segoe UI", size=9, weight="bold")
         self.small = tkfont.Font(family="Segoe UI", size=10)
-        self.banner_bg = self.canvas.create_rectangle(0, 0, 0, 0, fill="#da3633", outline="", state="hidden")
-        self.banner = self.canvas.create_text(w // 2, 18, font=tkfont.Font(family="Segoe UI", size=11, weight="bold"),
-                                              fill="white", state="hidden",
-                                              text="FreeRoam: agents PAUSED  (Ctrl+Alt+P to resume)")
         self.root = root
         self.sprites = {}
         root.deiconify()
@@ -182,17 +178,6 @@ class Overlay:
             for name, sp in self.sprites.items():
                 if name not in seen:
                     sp.hide()
-            if self.registry.global_pause:
-                bx = self.canvas.bbox(self.banner)
-                self.canvas.itemconfigure(self.banner, state="normal")
-                if bx:
-                    self.canvas.coords(self.banner_bg, bx[0] - 14, bx[1] - 6, bx[2] + 14, bx[3] + 6)
-                self.canvas.itemconfigure(self.banner_bg, state="normal")
-                self.canvas.tag_raise(self.banner_bg)
-                self.canvas.tag_raise(self.banner)
-            else:
-                self.canvas.itemconfigure(self.banner, state="hidden")
-                self.canvas.itemconfigure(self.banner_bg, state="hidden")
             if now - self._last_top > 2.0:
                 self._topmost()
                 self._last_top = now
