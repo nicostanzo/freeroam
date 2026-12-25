@@ -1,4 +1,7 @@
-"""python -m freeroam <serve|status|stop|demo|dashboard>"""
+"""Command-line interface for FreeRoam.
+
+Usage: python -m freeroam <serve|start|status|stop|demo|dashboard|audit|export|erase|purge>
+"""
 
 import argparse
 import json
@@ -11,133 +14,186 @@ import webbrowser
 from .hub import DEFAULT_PORT, HUB_FILE, ROOT, serve
 
 
-def _hub_info():
+def read_hub_info():
+    """Read data/hub.json (port, pid, token). Returns None if the hub is not running."""
     try:
         return json.loads(HUB_FILE.read_text(encoding="utf-8"))
     except Exception:
         return None
 
 
-def _request(method, path, body=None, timeout=5):
-    info = _hub_info()
-    if not info:
+def send_request(method, path, body=None, timeout=5):
+    """Send an authenticated HTTP request to the local FreeRoam hub."""
+    info = read_hub_info()
+    if info is None:
         raise RuntimeError("FreeRoam is not running.")
-    req = urllib.request.Request(
-        f"http://127.0.0.1:{info['port']}{path}",
-        method=method,
-        data=json.dumps(body).encode() if body is not None else None,
-        headers={"X-FreeRoam-Token": info["token"], "Content-Type": "application/json"},
-    )
-    with urllib.request.urlopen(req, timeout=timeout) as res:
-        return json.loads(res.read())
+
+    url = f"http://127.0.0.1:{info['port']}{path}"
+    payload = json.dumps(body).encode("utf-8") if body is not None else None
+    headers = {
+        "X-FreeRoam-Token": info["token"],
+        "Content-Type": "application/json",
+    }
+    request = urllib.request.Request(url, method=method, data=payload, headers=headers)
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return json.loads(response.read())
 
 
-def _running():
+def is_hub_running():
+    """Return True if the local hub answers /api/health."""
     try:
-        return _request("GET", "/api/health", timeout=1.5).get("ok")
+        result = send_request("GET", "/api/health", timeout=1.5)
+        return bool(result.get("ok"))
     except Exception:
         return False
 
 
-def _start_background():
-    if _running():
+def start_hub_in_background():
+    """Start `pythonw -m freeroam serve` in the background and wait until it responds."""
+    # If the hub is already up, nothing to do.
+    if is_hub_running():
         return True
-    pyw = sys.executable.replace("python.exe", "pythonw.exe")
-    subprocess.Popen([pyw, "-m", "freeroam", "serve"], cwd=str(ROOT), creationflags=0x00000008 | 0x00000200,
-                     close_fds=True)
+
+    # Use pythonw.exe so no extra console window pops up on Windows.
+    pythonw = sys.executable.replace("python.exe", "pythonw.exe")
+    DETACHED_PROCESS = 0x00000008
+    NEW_PROCESS_GROUP = 0x00000200
+    subprocess.Popen(
+        [pythonw, "-m", "freeroam", "serve"],
+        cwd=str(ROOT),
+        creationflags=DETACHED_PROCESS | NEW_PROCESS_GROUP,
+        close_fds=True,
+    )
+
+    # Poll for up to 15 seconds (60 x 0.25s) until the hub is ready.
     for _ in range(60):
         time.sleep(0.25)
-        if _running():
+        if is_hub_running():
             return True
     return False
 
 
-def main(argv=None):
-    p = argparse.ArgumentParser(prog="freeroam", description="FreeRoam: multi-agent cursors on the Windows desktop")
-    sub = p.add_subparsers(dest="cmd")
-    s = sub.add_parser("serve", help="run the hub in the foreground (overlay + API + dashboard)")
-    s.add_argument("--port", type=int, default=DEFAULT_PORT)
-    s.add_argument("--speed", type=float, default=1.0, help="animation duration factor (0.5 = twice as fast)")
-    s.add_argument("--no-overlay", action="store_true")
+def build_parser():
+    """Define all command-line subcommands and their flags."""
+    parser = argparse.ArgumentParser(
+        prog="freeroam",
+        description="FreeRoam: multi-agent cursors on the Windows desktop",
+    )
+    sub = parser.add_subparsers(dest="cmd")
+
+    serve_cmd = sub.add_parser("serve", help="run the hub in the foreground (overlay + API + dashboard)")
+    serve_cmd.add_argument("--port", type=int, default=DEFAULT_PORT)
+    serve_cmd.add_argument("--speed", type=float, default=1.0, help="animation duration factor (0.5 = twice as fast)")
+    serve_cmd.add_argument("--no-overlay", action="store_true")
+
     sub.add_parser("start", help="start the hub in the background (unless it is running)")
     sub.add_parser("status", help="hub and agent status")
     sub.add_parser("stop", help="stop the hub")
-    d = sub.add_parser("demo", help="simulated agents moving over real windows (hover only)")
-    d.add_argument("--agents", type=int, default=3)
-    d.add_argument("--seconds", type=int, default=40)
+
+    demo_cmd = sub.add_parser("demo", help="simulated agents moving over real windows (hover only)")
+    demo_cmd.add_argument("--agents", type=int, default=3)
+    demo_cmd.add_argument("--seconds", type=int, default=40)
+
     sub.add_parser("dashboard", help="open the dashboard in the browser")
     sub.add_parser("audit", help="verify the integrity of the journal hash chain")
-    ex = sub.add_parser("export", help="export all stored data as JSON (access / portability)")
-    ex.add_argument("--out", help="write to this file instead of stdout")
-    er = sub.add_parser("erase", help="delete stored data (right to erasure)")
-    er.add_argument("--agent", help="only this agent's data; omit to erase everything")
-    er.add_argument("--yes", action="store_true", help="confirm the deletion")
-    pg = sub.add_parser("purge", help="delete journal rows older than the retention period")
-    pg.add_argument("--days", type=int, help="override the configured retention (FREEROAM_RETENTION_DAYS)")
-    a = p.parse_args(argv)
 
-    if a.cmd == "serve":
-        return serve(a.port, a.speed, overlay=not a.no_overlay)
-    if a.cmd == "start":
-        ok = _start_background()
-        print("FreeRoam is running." if ok else "Start failed: see data/hub.log")
-        return 0 if ok else 1
-    if (a.cmd is None or a.cmd in ("status", "audit", "export", "erase", "purge")) and not _running():
-        print("FreeRoam is not running. Start it with: python -m freeroam start")
-        return 1
-    if a.cmd == "status" or a.cmd is None:
-        print(json.dumps({"health": _request("GET", "/api/health"), "state": _request("GET", "/api/state")},
-                         indent=2, ensure_ascii=False))
-        return 0
-    if a.cmd == "stop":
-        if not _running():
+    export_cmd = sub.add_parser("export", help="export all stored data as JSON (access / portability)")
+    export_cmd.add_argument("--out", help="write to this file instead of stdout")
+
+    erase_cmd = sub.add_parser("erase", help="delete stored data (right to erasure)")
+    erase_cmd.add_argument("--agent", help="only this agent's data; omit to erase everything")
+    erase_cmd.add_argument("--yes", action="store_true", help="confirm the deletion")
+
+    purge_cmd = sub.add_parser("purge", help="delete journal rows older than the retention period")
+    purge_cmd.add_argument("--days", type=int, help="override configured retention (FREEROAM_RETENTION_DAYS)")
+
+    return parser
+
+
+def main(argv=None):
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    # Default command when running `python -m freeroam` with no arguments.
+    cmd = args.cmd or "status"
+
+    # Step 1: Commands that run or start the hub directly.
+    if cmd == "serve":
+        return serve(args.port, args.speed, overlay=not args.no_overlay)
+
+    if cmd == "start":
+        started = start_hub_in_background()
+        print("FreeRoam is running." if started else "Start failed: see data/hub.log")
+        return 0 if started else 1
+
+    if cmd == "stop":
+        if not is_hub_running():
             print("FreeRoam is not running.")
             return 0
-        _request("POST", "/api/shutdown", {})
+        send_request("POST", "/api/shutdown", {})
         print("FreeRoam stopped.")
         return 0
-    if a.cmd == "demo":
-        if not _start_background():
+
+    if cmd in ("demo", "dashboard"):
+        if not start_hub_in_background():
             print("Could not start FreeRoam.")
             return 1
-        print(json.dumps(_request("POST", "/api/demo", {"agents": a.agents, "seconds": a.seconds})))
+        if cmd == "demo":
+            result = send_request("POST", "/api/demo", {"agents": args.agents, "seconds": args.seconds})
+            print(json.dumps(result))
+        else:
+            port = read_hub_info()["port"]
+            webbrowser.open(f"http://127.0.0.1:{port}/")
         return 0
-    if a.cmd == "dashboard":
-        if not _start_background():
-            print("Could not start FreeRoam.")
-            return 1
-        webbrowser.open(f"http://127.0.0.1:{_hub_info()['port']}/")
+
+    # Step 2: All remaining commands require the hub to already be running.
+    if not is_hub_running():
+        print("FreeRoam is not running. Start it with: python -m freeroam start")
+        return 1
+
+    if cmd == "status":
+        status_payload = {
+            "health": send_request("GET", "/api/health"),
+            "state": send_request("GET", "/api/state"),
+        }
+        print(json.dumps(status_payload, indent=2, ensure_ascii=False))
         return 0
-    if a.cmd == "audit":
-        res = _request("GET", "/api/privacy/audit")
-        print(json.dumps(res, indent=2))
-        return 0 if res.get("ok") else 1
-    if a.cmd == "export":
-        data = _request("GET", "/api/privacy/export", timeout=30)
+
+    if cmd == "audit":
+        result = send_request("GET", "/api/privacy/audit")
+        print(json.dumps(result, indent=2))
+        return 0 if result.get("ok") else 1
+
+    if cmd == "export":
+        data = send_request("GET", "/api/privacy/export", timeout=30)
         text = json.dumps(data, indent=2, ensure_ascii=False)
-        if a.out:
-            open(a.out, "w", encoding="utf-8").write(text)
-            print(f"Exported {len(data['journal'])} journal rows to {a.out}")
+        if args.out:
+            with open(args.out, "w", encoding="utf-8") as f:
+                f.write(text)
+            print(f"Exported {len(data['journal'])} journal rows to {args.out}")
         else:
             print(text)
         return 0
-    if a.cmd == "erase":
-        if not a.yes:
-            scope = f"agent '{a.agent}'" if a.agent else "ALL agents and journal rows"
+
+    if cmd == "erase":
+        if not args.yes:
+            scope = f"agent '{args.agent}'" if args.agent else "ALL agents and journal rows"
             print(f"This will permanently delete {scope}. Re-run with --yes to confirm.")
             return 1
         body = {"confirm": True}
-        if a.agent:
-            body["agent"] = a.agent
-        print(json.dumps(_request("POST", "/api/privacy/erase", body, timeout=30), indent=2))
+        if args.agent:
+            body["agent"] = args.agent
+        print(json.dumps(send_request("POST", "/api/privacy/erase", body, timeout=30), indent=2))
         return 0
-    if a.cmd == "purge":
+
+    if cmd == "purge":
         body = {}
-        if a.days is not None:
-            body["days"] = a.days
-        print(json.dumps(_request("POST", "/api/privacy/purge", body), indent=2))
+        if args.days is not None:
+            body["days"] = args.days
+        print(json.dumps(send_request("POST", "/api/privacy/purge", body), indent=2))
         return 0
-    p.print_help()
+
+    parser.print_help()
     return 2
 
 
