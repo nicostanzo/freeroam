@@ -100,8 +100,6 @@ class Hub:
 
 
 def make_handler(hub):
-    allowed_hosts = {f"127.0.0.1:{hub.port}", f"localhost:{hub.port}"}
-
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
@@ -119,7 +117,7 @@ def make_handler(hub):
 
         def _admit(self, need_token=True):
             # Host check blocks DNS rebinding; the token (never sent cross-origin) blocks CSRF.
-            if self.headers.get("Host", "") not in allowed_hosts:
+            if self.headers.get("Host", "") not in (f"127.0.0.1:{hub.port}", f"localhost:{hub.port}"):
                 self._send(403, {"error": "host not allowed"})
                 return False
             if need_token and not secrets.compare_digest(self.headers.get("X-FreeRoam-Token", ""), hub.token):
@@ -315,15 +313,18 @@ def serve(port=DEFAULT_PORT, speed=1.0, overlay=True):
     except Exception:
         pass
     hub = Hub(port, speed)
-    for p in range(port, port + 10):  # the first free port; hub.json tells clients which
-        hub.port = p
+    # Try port..port+9 first; if Windows reserved that range (WinError 10013),
+    # fall back to port 0 so the OS assigns any free port. hub.json tells clients which.
+    handler = make_handler(hub)
+    for p in (*range(port, port + 10), 0):
         try:
-            hub.server = ExclusiveHTTPServer(("127.0.0.1", p), make_handler(hub))
+            hub.server = ExclusiveHTTPServer(("127.0.0.1", p), handler)
+            hub.port = hub.server.server_address[1]
             break
         except OSError:
             hub.server = None
     if hub.server is None:
-        print(f"No free port between {port} and {port + 9}.", flush=True)
+        print(f"No free port available (tried {port}..{port + 9} and OS auto-assign).", flush=True)
         return 1
     port = hub.port
     hub.write_hub_file()
